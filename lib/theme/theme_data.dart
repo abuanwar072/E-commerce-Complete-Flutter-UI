@@ -7,6 +7,8 @@ const AppBarTheme appBarLightTheme = AppBarTheme(
   elevation: 0,
   iconTheme: IconThemeData(color: blackColor),
   titleTextStyle: TextStyle(
+    fontFamily: "Plus Jakarta",
+    fontFamilyFallback: [arabicFontFamily],
     fontSize: 16,
     fontWeight: FontWeight.w500,
     color: blackColor,
@@ -18,6 +20,8 @@ const AppBarTheme appBarDarkTheme = AppBarTheme(
   elevation: 0,
   iconTheme: IconThemeData(color: Colors.white),
   titleTextStyle: TextStyle(
+    fontFamily: "Plus Jakarta",
+    fontFamilyFallback: [arabicFontFamily],
     fontSize: 16,
     fontWeight: FontWeight.w500,
     color: Colors.white,

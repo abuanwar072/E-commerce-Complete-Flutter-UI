@@ -5,6 +5,7 @@
 // gestures. You can also use WidgetTester to find child widgets in the widget
 // tree, read text, and verify that the values of widget properties are correct.
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -25,6 +26,15 @@ void main() {
     await tester.pump();
 
     expect(find.text('تخطي'), findsOneWidget);
+    final theme = Theme.of(tester.element(find.text('تخطي')));
+    expect(
+      theme.textTheme.bodyMedium?.fontFamilyFallback,
+      contains('Noto Sans Arabic'),
+    );
+    expect(
+      theme.appBarTheme.titleTextStyle?.fontFamilyFallback,
+      contains('Noto Sans Arabic'),
+    );
   });
 
   test('Local demo user and admin accounts are created', () async {

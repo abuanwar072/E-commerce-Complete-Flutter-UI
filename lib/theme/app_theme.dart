@@ -11,6 +11,7 @@ class AppTheme {
     return ThemeData(
       brightness: Brightness.light,
       fontFamily: "Plus Jakarta",
+      fontFamilyFallback: const [arabicFontFamily],
       primarySwatch: primaryMaterialColor,
       primaryColor: primaryColor,
       scaffoldBackgroundColor: Colors.white,

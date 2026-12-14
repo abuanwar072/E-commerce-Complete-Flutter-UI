@@ -3,7 +3,7 @@ description: سوقك - تطبيق السوق المفتوح العربي للإ
 
 publish_to: "none"
 
-version: 1.0.6+2
+version: 1.0.7+3
 
 environment:
   sdk: ">=3.2.0 <4.0.0"
@@ -46,6 +46,12 @@ flutter:
     - assets/screens/
 
   fonts:
+    - family: Noto Sans Arabic
+      fonts:
+        - asset: assets/fonts/noto_sans_arabic/NotoSansArabic-Variable.ttf
+          weight: 100
+        - asset: assets/fonts/noto_sans_arabic/NotoSansArabic-Variable.ttf
+          weight: 900
     - family: Plus Jakarta
       fonts:
         - asset: assets/fonts/plus_jakarta/PlusJakartaDisplay-Regular.otf

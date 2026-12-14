@@ -12,8 +12,8 @@
 لإنتاج نسخة جديدة يتم إنشاء وسم Git وإرفاقه إلى GitHub:
 
 ```bash
-git tag v1.0.6
-git push origin v1.0.6
+git tag v1.0.7
+git push origin v1.0.7
 ```
 
 يبدأ GitHub Actions تلقائياً بناء APK ورفعـه كـ Artifact وإضافته إلى Release باسم الوسم.
@@ -131,3 +131,5 @@ update public.profiles set role = 'admin' where email = 'owner@example.com';
 ## الشعار
 
 ملفات الهوية في [assets/logo/](./assets/logo) وأيقونات التطبيق لمنصتي Android وiOS.
+
+تستخدم الواجهة Noto Sans Arabic المضمّن كخط احتياطي لضمان ظهور العربية بوضوح على Android وiOS، مع الاحتفاظ بخط Plus Jakarta للنصوص اللاتينية. ملف الخط ورخصة OFL موجودان في `assets/fonts/noto_sans_arabic/`.
