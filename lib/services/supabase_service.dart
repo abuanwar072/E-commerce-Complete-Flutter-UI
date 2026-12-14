@@ -74,6 +74,10 @@ class SupabaseService {
     return response.user != null;
   }
 
+  static Future<void> sendPasswordResetEmail(String email) async {
+    await client.auth.resetPasswordForEmail(email.trim());
+  }
+
   static Future<bool> get hasStaffAccess async {
     final user = currentUser;
     if (user == null) return false;

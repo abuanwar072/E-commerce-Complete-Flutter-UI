@@ -28,10 +28,15 @@ class ProfileCard extends StatelessWidget {
       onTap: press,
       leading: CircleAvatar(
         radius: 28,
-        child: NetworkImageWithLoader(
-          imageSrc,
-          radius: 100,
-        ),
+        child: imageSrc.isEmpty
+            ? Text(
+                name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              )
+            : NetworkImageWithLoader(
+                imageSrc,
+                radius: 100,
+              ),
       ),
       title: Row(
         children: [

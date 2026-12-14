@@ -14,13 +14,17 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = SupabaseService.currentUser;
+    final email = user?.email ?? 'buyer@soqak.app';
+    final name = (user?.userMetadata?['name'] as String?) ??
+        (email.contains('@') ? email.split('@').first : 'مستخدم سوقك');
     return Scaffold(
       body: ListView(
         children: [
           ProfileCard(
-            name: "سارة",
-            email: "theflutterway@gmail.com",
-            imageSrc: "https://i.imgur.com/IXnwbLk.png",
+            name: name,
+            email: email,
+            imageSrc: "",
             // proLableText: "Sliver",
             // isPro: true, if the user is pro
             press: () {

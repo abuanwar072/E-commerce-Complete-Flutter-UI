@@ -135,9 +135,22 @@ class _SignUpScreenState extends State<SignUpScreen> {
                               );
                               return;
                             }
-                            // There is 2 more screens while user complete their profile
-                            // afre sign up, it's available on the pro version get it now
-                            // 🔗 https://theflutterway.gumroad.com/l/fluttershop
+                            if (SupabaseService.isConfigured &&
+                                SupabaseService.currentUser == null) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                      'تم إنشاء الحساب. افتح رابط التأكيد المرسل إلى بريدك، ثم سجّل الدخول.'),
+                                  duration: Duration(seconds: 5),
+                                ),
+                              );
+                              Navigator.pushNamedAndRemoveUntil(
+                                context,
+                                logInScreenRoute,
+                                (route) => false,
+                              );
+                              return;
+                            }
                             Navigator.pushNamed(context, entryPointScreenRoute);
                           },
                     child: Text(_isSubmitting ? "جارٍ الحفظ..." : "متابعة"),
