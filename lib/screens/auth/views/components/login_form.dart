@@ -7,11 +7,15 @@ class LogInForm extends StatelessWidget {
   const LogInForm({
     super.key,
     required this.formKey,
+    this.emailController,
+    this.passwordController,
     this.onEmailSaved,
     this.onPasswordSaved,
   });
 
   final GlobalKey<FormState> formKey;
+  final TextEditingController? emailController;
+  final TextEditingController? passwordController;
   final FormFieldSetter<String>? onEmailSaved;
   final FormFieldSetter<String>? onPasswordSaved;
 
@@ -22,6 +26,7 @@ class LogInForm extends StatelessWidget {
       child: Column(
         children: [
           TextFormField(
+            controller: emailController,
             onSaved: onEmailSaved,
             validator: emaildValidator.call,
             textInputAction: TextInputAction.next,
@@ -48,6 +53,7 @@ class LogInForm extends StatelessWidget {
           ),
           const SizedBox(height: defaultPadding),
           TextFormField(
+            controller: passwordController,
             onSaved: onPasswordSaved,
             validator: passwordValidator.call,
             obscureText: true,

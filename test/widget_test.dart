@@ -27,13 +27,20 @@ void main() {
     expect(find.text('تخطي'), findsOneWidget);
   });
 
-  test('Local demo admin account is created and can sign in', () async {
-    await LocalDatabase.instance.ensureDemoAdminAccount();
+  test('Local demo user and admin accounts are created', () async {
+    await LocalDatabase.instance.ensureDemoAccounts();
 
     expect(await LocalDatabase.instance.hasAdminAccount, isTrue);
     expect(
       await LocalDatabase.instance
           .verifyAdminPassword(LocalDatabase.demoAdminPassword),
+      isTrue,
+    );
+    expect(
+      await LocalDatabase.instance.authenticateLocalUser(
+        LocalDatabase.demoUserEmail,
+        LocalDatabase.demoUserPassword,
+      ),
       isTrue,
     );
   });

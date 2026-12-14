@@ -58,4 +58,5 @@ const String paymentMethodScreenRoute = "payment_method";
 const String addNewCardScreenRoute = "add_new_card";
 const String thanksForOrderScreenRoute = "thanks_order";
 const String addListingScreenRoute = "add_listing";
+const String myListingsScreenRoute = "my_listings";
 const String adminDashboardScreenRoute = "admin_dashboard";

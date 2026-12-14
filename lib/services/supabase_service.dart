@@ -37,10 +37,29 @@ class SupabaseService {
         .signInWithPassword(email: email.trim(), password: password);
     final user = response.user;
     if (user == null) return false;
+    return _isCurrentUserActive(user.id);
+  }
+
+  static Future<void> sendPhoneOtp(String phone) async {
+    await client.auth.signInWithOtp(phone: phone.trim());
+  }
+
+  static Future<bool> verifyPhoneOtp(String phone, String token) async {
+    final response = await client.auth.verifyOTP(
+      phone: phone.trim(),
+      token: token.trim(),
+      type: OtpType.sms,
+    );
+    final user = response.user;
+    if (user == null) return false;
+    return _isCurrentUserActive(user.id);
+  }
+
+  static Future<bool> _isCurrentUserActive(String userId) async {
     final profile = await client
         .from('profiles')
         .select('is_active')
-        .eq('id', user.id)
+        .eq('id', userId)
         .maybeSingle();
     if (profile == null || profile['is_active'] != true) {
       await client.auth.signOut();

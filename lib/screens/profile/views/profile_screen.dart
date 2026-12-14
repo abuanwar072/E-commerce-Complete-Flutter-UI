@@ -59,7 +59,7 @@ class ProfileScreen extends StatelessWidget {
             text: "إعلاناتي",
             svgSrc: "assets/icons/Product.svg",
             press: () {
-              Navigator.pushNamed(context, addListingScreenRoute);
+              Navigator.pushNamed(context, myListingsScreenRoute);
             },
           ),
           ProfileMenuListTile(
@@ -84,7 +84,9 @@ class ProfileScreen extends StatelessWidget {
           ProfileMenuListTile(
             text: "المفضلة",
             svgSrc: "assets/icons/Wishlist.svg",
-            press: () {},
+            press: () {
+              Navigator.pushNamed(context, bookmarkScreenRoute);
+            },
           ),
           ProfileMenuListTile(
             text: "العناوين",

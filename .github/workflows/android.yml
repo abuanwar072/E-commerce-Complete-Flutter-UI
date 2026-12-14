@@ -75,25 +75,14 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          args=(--release)
-
-          if [ -n "$SUPABASE_URL" ] && [ -z "$SUPABASE_ANON_KEY" ]; then
-            echo "SUPABASE_URL is set but SUPABASE_ANON_KEY is missing."
-            exit 1
-          fi
-          if [ -z "$SUPABASE_URL" ] && [ -n "$SUPABASE_ANON_KEY" ]; then
-            echo "SUPABASE_ANON_KEY is set but SUPABASE_URL is missing."
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Add both SUPABASE_URL and SUPABASE_ANON_KEY GitHub Actions secrets before building the cloud APK."
             exit 1
           fi
 
-          if [ -n "$SUPABASE_URL" ]; then
-            args+=(--dart-define="SUPABASE_URL=$SUPABASE_URL")
-          fi
-          if [ -n "$SUPABASE_ANON_KEY" ]; then
-            args+=(--dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY")
-          fi
-
-          flutter build apk --android-skip-build-dependency-validation "${args[@]}"
+          flutter build apk --release --android-skip-build-dependency-validation \
+            --dart-define="SUPABASE_URL=$SUPABASE_URL" \
+            --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY"
 
       - name: Copy APK to release name
         shell: bash

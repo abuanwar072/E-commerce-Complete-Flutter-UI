@@ -71,6 +71,10 @@ Route<dynamic> generateRoute(RouteSettings settings) {
       return MaterialPageRoute(
         builder: (context) => const AddListingScreen(),
       );
+    case myListingsScreenRoute:
+      return MaterialPageRoute(
+        builder: (context) => const MyListingsScreen(),
+      );
     case chatScreenRoute:
       return MaterialPageRoute(
         builder: (context) => const ChatScreen(),

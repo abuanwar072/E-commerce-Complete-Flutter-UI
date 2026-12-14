@@ -9,6 +9,8 @@ class LocalDatabase {
 
   static final LocalDatabase instance = LocalDatabase._();
   static const demoAdminPassword = 'SoqakDemo!2026';
+  static const demoUserEmail = 'buyer@soqak.app';
+  static const demoUserPassword = 'SoqakBuyer!2026';
   Database? _database;
 
   Future<Database> get database async {
@@ -127,6 +129,11 @@ class LocalDatabase {
   Future<void> ensureDemoAdminAccount() async {
     if (await hasAdminAccount) return;
     await createAdminAccount(demoAdminPassword);
+  }
+
+  Future<void> ensureDemoAccounts() async {
+    await ensureDemoAdminAccount();
+    await registerLocalUser(demoUserEmail, demoUserPassword);
   }
 
   Future<bool> verifyAdminPassword(String password) async {

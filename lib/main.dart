@@ -10,7 +10,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SupabaseService.initialize();
   if (!SupabaseService.isConfigured) {
-    await LocalDatabase.instance.ensureDemoAdminAccount();
+    await LocalDatabase.instance.ensureDemoAccounts();
   }
   runApp(MarketplaceScope(
     notifier: MarketplaceState(),
