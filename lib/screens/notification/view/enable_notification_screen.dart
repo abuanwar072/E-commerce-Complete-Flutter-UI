@@ -12,7 +12,7 @@ class EnableNotificationScreen extends StatefulWidget {
 
 class _EnableNotificationScreenState extends State<EnableNotificationScreen> {
   bool _messages = true;
-  bool _orders = true;
+  bool _listingStatus = true;
   bool _marketing = false;
   bool _loaded = false;
 
@@ -26,14 +26,18 @@ class _EnableNotificationScreenState extends State<EnableNotificationScreen> {
     final db = LocalDatabase.instance;
     final messages =
         await db.getSettingBool('notifications.messages', defaultValue: true);
-    final orders =
+    final oldStatusPreference =
         await db.getSettingBool('notifications.orders', defaultValue: true);
+    final listingStatus = await db.getSettingBool(
+      'notifications.listings',
+      defaultValue: oldStatusPreference,
+    );
     final marketing =
         await db.getSettingBool('notifications.marketing', defaultValue: false);
     if (!mounted) return;
     setState(() {
       _messages = messages;
-      _orders = orders;
+      _listingStatus = listingStatus;
       _marketing = marketing;
       _loaded = true;
     });
@@ -42,7 +46,7 @@ class _EnableNotificationScreenState extends State<EnableNotificationScreen> {
   Future<void> _savePreferences() async {
     final db = LocalDatabase.instance;
     await db.setSettingBool('notifications.messages', _messages);
-    await db.setSettingBool('notifications.orders', _orders);
+    await db.setSettingBool('notifications.listings', _listingStatus);
     await db.setSettingBool('notifications.marketing', _marketing);
   }
 
@@ -82,8 +86,9 @@ class _EnableNotificationScreenState extends State<EnableNotificationScreen> {
                 SwitchListTile(
                   title: const Text('حالة الإعلانات'),
                   subtitle: const Text('التنبيه عند مراجعة إعلاناتك'),
-                  value: _orders,
-                  onChanged: (value) => setState(() => _orders = value),
+                  value: _listingStatus,
+                  onChanged: (value) =>
+                      setState(() => _listingStatus = value),
                 ),
                 SwitchListTile(
                   title: const Text('العروض والأخبار'),

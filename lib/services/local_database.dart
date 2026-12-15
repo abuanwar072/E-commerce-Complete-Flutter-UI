@@ -18,7 +18,7 @@ class LocalDatabase {
     final path = join(await getDatabasesPath(), 'soqak.db');
     _database = await openDatabase(
       path,
-      version: 8,
+      version: 10,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE listings (
@@ -26,6 +26,7 @@ class LocalDatabase {
             title TEXT NOT NULL,
             category TEXT NOT NULL,
             location TEXT NOT NULL,
+            countryCode TEXT NOT NULL DEFAULT 'YE',
             city TEXT NOT NULL DEFAULT '',
             price INTEGER NOT NULL,
             currency TEXT NOT NULL DEFAULT 'YER',
@@ -46,38 +47,12 @@ class LocalDatabase {
           )
         ''');
         await db.execute('''
-          CREATE TABLE cart (
-            listingId TEXT PRIMARY KEY,
-            quantity INTEGER NOT NULL
-          )
-        ''');
-        await db.execute('''
           CREATE TABLE chats (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
             listingId TEXT,
             text TEXT NOT NULL,
             sentByMe INTEGER NOT NULL,
-            createdAt TEXT NOT NULL
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE orders (
-            id TEXT PRIMARY KEY,
-            title TEXT NOT NULL,
-            status TEXT NOT NULL,
-            createdAt TEXT NOT NULL,
-            total INTEGER NOT NULL
-          )
-        ''');
-        await db.execute('''
-          CREATE TABLE addresses (
-            id TEXT PRIMARY KEY,
-            label TEXT NOT NULL,
-            recipient TEXT NOT NULL,
-            phone TEXT NOT NULL,
-            details TEXT NOT NULL,
-            isDefault INTEGER NOT NULL DEFAULT 0,
             createdAt TEXT NOT NULL
           )
         ''');
@@ -90,10 +65,11 @@ class LocalDatabase {
         await _createAdminTables(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
-        if (oldVersion < 8) {
+        if (oldVersion < 9) {
           final columns = await db.rawQuery('PRAGMA table_info(listings)');
           final names = columns.map((column) => column['name']).toSet();
           for (final entry in const {
+            'countryCode': "TEXT NOT NULL DEFAULT 'YE'",
             'city': "TEXT NOT NULL DEFAULT ''",
             'currency': "TEXT NOT NULL DEFAULT 'YER'",
             'condition': "TEXT NOT NULL DEFAULT 'used'",
@@ -108,6 +84,34 @@ class LocalDatabase {
           }
           await db
               .execute("UPDATE listings SET city = location WHERE city = ''");
+          await db.execute("""
+            UPDATE listings
+            SET countryCode = 'SA', currency = 'SAR'
+            WHERE city IN (
+              'الرياض', 'جدة', 'مكة المكرمة', 'المدينة المنورة', 'الدمام',
+              'الخبر', 'الطائف', 'أبها', 'تبوك', 'بريدة', 'القصيم', 'حائل',
+              'جازان', 'نجران', 'ينبع', 'الأحساء', 'الجبيل', 'عرعر', 'سكاكا',
+              'الباحة'
+            )
+          """);
+        }
+        if (oldVersion < 10) {
+          await db.execute("""
+            UPDATE listings
+            SET countryCode = 'SA', currency = 'SAR'
+            WHERE city IN ('مكة', 'المدينة')
+          """);
+          await db.execute(
+            "UPDATE listings SET city = 'مكة المكرمة' WHERE city = 'مكة'",
+          );
+          await db.execute(
+            "UPDATE listings SET city = 'المدينة المنورة' WHERE city = 'المدينة'",
+          );
+          await db.execute("""
+            UPDATE listings
+            SET currency = CASE WHEN countryCode = 'SA' THEN 'SAR' ELSE 'YER' END
+            WHERE currency NOT IN ('YER', 'SAR')
+          """);
         }
         if (oldVersion < 7) {
           final columns = await db.rawQuery('PRAGMA table_info(listings)');
@@ -138,19 +142,6 @@ class LocalDatabase {
               "ALTER TABLE listings ADD COLUMN status TEXT NOT NULL DEFAULT 'approved'");
         }
         await _createAdminTables(db);
-        if (oldVersion < 4) {
-          await db.execute('''
-            CREATE TABLE IF NOT EXISTS addresses (
-              id TEXT PRIMARY KEY,
-              label TEXT NOT NULL,
-              recipient TEXT NOT NULL,
-              phone TEXT NOT NULL,
-              details TEXT NOT NULL,
-              isDefault INTEGER NOT NULL DEFAULT 0,
-              createdAt TEXT NOT NULL
-            )
-          ''');
-        }
         if (oldVersion < 3) {
           final columns = await db.rawQuery('PRAGMA table_info(users)');
           final names = columns.map((column) => column['name']).toSet();

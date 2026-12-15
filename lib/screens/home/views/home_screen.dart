@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shop/components/skleton/skelton.dart';
 import 'package:shop/components/network_image_with_loader.dart';
 import 'package:shop/constants.dart';
+import 'package:shop/constants/locations.dart';
 import 'package:shop/models/listing_model.dart';
 import 'package:shop/route/route_constants.dart';
 import 'package:shop/services/ad_service.dart';
@@ -18,6 +19,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedFilter = 0;
+  String _selectedCountryCode = 'ALL';
   final _heroController = PageController(viewportFraction: 0.94);
   Timer? _heroTimer;
 
@@ -47,14 +49,22 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final state = MarketplaceScope.of(context);
-    final visibleListings = [...state.listings];
+    final visibleListings = state.listings
+        .where((listing) =>
+            _selectedCountryCode == 'ALL' ||
+            listing.countryCode == _selectedCountryCode)
+        .toList();
     switch (_selectedFilter) {
       case 1:
         visibleListings.removeWhere((listing) => !listing.isFeatured);
       case 2:
         visibleListings.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       case 3:
-        visibleListings.sort((a, b) => a.price.compareTo(b.price));
+        if (_selectedCountryCode != 'ALL') {
+          visibleListings.sort((a, b) => a.price.compareTo(b.price));
+        } else {
+          visibleListings.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        }
     }
     if (_selectedFilter == 0) {
       visibleListings.sort((a, b) {
@@ -81,6 +91,33 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             SliverToBoxAdapter(
               child: SizedBox(
+                height: 48,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  children: [
+                    ('ALL', 'الكل'),
+                    for (final country in marketCountries)
+                      (country.code, country.name),
+                  ]
+                      .map(
+                        (country) => Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 8),
+                          child: ChoiceChip(
+                            label: Text(country.$2),
+                            selected: _selectedCountryCode == country.$1,
+                            onSelected: (_) => setState(
+                              () => _selectedCountryCode = country.$1,
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: SizedBox(
                 height: 104,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
@@ -95,7 +132,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           onTap: () => Navigator.pushNamed(
                             context,
                             searchScreenRoute,
-                            arguments: category.$1,
+                            arguments: {
+                              'category': category.$1,
+                              'countryCode': _selectedCountryCode,
+                            },
                           ),
                           child: SizedBox(
                             width: 76,
@@ -152,7 +192,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        _filters[_selectedFilter],
+                        _selectedFilter == 3 && _selectedCountryCode == 'ALL'
+                            ? 'حدد الدولة لترتيب السعر'
+                            : _filters[_selectedFilter],
                         style:
                             Theme.of(context).textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w800,

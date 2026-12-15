@@ -459,7 +459,6 @@ class _ListingsTabState extends State<_ListingsTab> {
     if (delete) {
       await db.delete('listings', where: 'id = ?', whereArgs: [id]);
       await db.delete('favorites', where: 'listingId = ?', whereArgs: [id]);
-      await db.delete('cart', where: 'listingId = ?', whereArgs: [id]);
     } else {
       await db.update(
         'listings',

@@ -6,6 +6,7 @@ class ListingModel {
     required this.location,
     required this.price,
     required this.imageUrl,
+    this.countryCode = 'YE',
     this.city = '',
     this.currency = 'YER',
     this.condition = 'used',
@@ -14,6 +15,7 @@ class ListingModel {
     this.imageUrls = const [],
     this.description = '',
     this.isFeatured = false,
+    this.status = 'approved',
     this.createdBy,
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
@@ -23,6 +25,7 @@ class ListingModel {
   final String category;
   final String location;
   final int price;
+  final String countryCode;
   final String city;
   final String currency;
   final String condition;
@@ -32,16 +35,17 @@ class ListingModel {
   final List<String> imageUrls;
   final String description;
   final bool isFeatured;
+  final String status;
   final String? createdBy;
   final DateTime createdAt;
 
   String get currencyLabel => switch (currency) {
         'SAR' => 'ر.س',
-        'USD' => r'$',
         _ => 'ر.ي',
       };
 
   String get conditionLabel => condition == 'new' ? 'جديد' : 'مستعمل';
+  bool get isSold => status == 'sold';
 
   String get formattedPrice => '$price $currencyLabel';
 }

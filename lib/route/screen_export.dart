@@ -13,7 +13,6 @@ export '/screens/product/views/product_details_screen.dart';
 
 export '/screens/reviews/view/product_reviews_screen.dart';
 export '/screens/search/views/search_screen.dart';
-export '/screens/address/views/addresses_screen.dart';
 export '/screens/marketplace/my_listings_screen.dart';
 
 export '/screens/notification/view/enable_notification_screen.dart';

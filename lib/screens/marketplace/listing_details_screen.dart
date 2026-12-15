@@ -49,6 +49,22 @@ class ListingDetailsScreen extends StatelessWidget {
             padding: const EdgeInsets.all(defaultPadding),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
+                if (listing.isSold)
+                  const Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Chip(
+                      avatar: Icon(Icons.sell_outlined, color: Colors.white),
+                      label: Text(
+                        'تم البيع',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      backgroundColor: Color(0xFFB42318),
+                      side: BorderSide.none,
+                    ),
+                  ),
                 if (listing.isFeatured)
                   const Align(
                     alignment: AlignmentDirectional.centerStart,
@@ -168,66 +184,73 @@ class ListingDetailsScreen extends StatelessWidget {
       ),
       bottomNavigationBar: SafeArea(
         top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const AdBanner(),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const AdBanner(),
+          if (listing.isSold)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(12, 8, 12, 10),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: null,
+                  child: Text('تم البيع — التواصل غير متاح'),
+                ),
+              ),
+            )
+          else
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF16834A),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      onPressed: () => _launchContact(
-                        context,
-                        Uri(scheme: 'tel', path: listing.phoneNumber.trim()),
-                        'رقم الهاتف غير متوفر',
-                      ),
-                      icon: const Icon(Icons.call_outlined),
-                      label: const Text('اتصال'),
+              child: Row(children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF16834A),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF1E9B58),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      onPressed: () => _openWhatsApp(context),
-                      icon: const Icon(Icons.chat_outlined),
-                      label: const Text('واتساب'),
+                    onPressed: () => _launchContact(
+                      context,
+                      Uri(scheme: 'tel', path: listing.phoneNumber.trim()),
+                      'رقم الهاتف غير متوفر',
                     ),
+                    icon: const Icon(Icons.call_outlined),
+                    label: const Text('اتصال'),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => ChatScreen(listing: listing),
-                        ),
-                      ),
-                      icon: const Icon(Icons.forum_outlined),
-                      label: const Text('دردشة'),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF1E9B58),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
+                    onPressed: () => _openWhatsApp(context),
+                    icon: const Icon(Icons.chat_outlined),
+                    label: const Text('واتساب'),
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: primaryColor,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => ChatScreen(listing: listing),
+                      ),
+                    ),
+                    icon: const Icon(Icons.forum_outlined),
+                    label: const Text('دردشة'),
+                  ),
+                ),
+              ]),
             ),
-          ],
-        ),
+        ]),
       ),
     );
   }
@@ -565,76 +588,165 @@ class SellerProfileScreen extends StatefulWidget {
 }
 
 class _SellerProfileScreenState extends State<SellerProfileScreen> {
-  Future<List<ListingModel>>? _listings;
+  Future<_SellerProfileData>? _data;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _listings ??= _load();
+    _data ??= _load();
   }
 
-  Future<List<ListingModel>> _load() async {
+  Future<_SellerProfileData> _load() async {
     if (SupabaseService.isConfigured) {
-      return SupabaseService.loadSellerListings(widget.sellerId);
+      final profile =
+          await SupabaseService.loadSellerProfile(widget.sellerId);
+      final listings =
+          await SupabaseService.loadSellerListings(widget.sellerId);
+      return _SellerProfileData(
+        profile: profile,
+        listings: listings,
+      );
     }
-    return MarketplaceScope.of(context)
+    final listings = MarketplaceScope.of(context)
         .listings
         .where((listing) => listing.createdBy == widget.sellerId)
         .toList();
+    return _SellerProfileData(
+      profile: null,
+      listings: listings,
+    );
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('ملف البائع')),
-        body: FutureBuilder<List<ListingModel>>(
-          future: _listings,
+        body: FutureBuilder<_SellerProfileData>(
+          future: _data,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return const Center(child: Text('تعذر تحميل إعلانات البائع'));
+              return const Center(child: Text('تعذر تحميل ملف البائع'));
             }
             if (!snapshot.hasData) {
               return const Center(child: CircularProgressIndicator());
             }
-            final listings = snapshot.data!;
-            return Column(
+            final data = snapshot.data!;
+            final profile = data.profile ?? const <String, Object?>{};
+            final name = (profile['full_name'] as String? ?? '').trim();
+            final avatarUrl = profile['avatar_url'] as String? ?? '';
+            final isVerified = profile['is_verified'] == true;
+            final averageRating =
+                (profile['average_rating'] as num?)?.toStringAsFixed(1) ??
+                    '0.0';
+            final reviewCount =
+                (profile['review_count'] as num?)?.toInt() ?? 0;
+            final firstListingId =
+                data.listings.isEmpty ? null : data.listings.first.id;
+
+            return ListView(
+              padding: const EdgeInsets.all(16),
               children: [
-                const ListTile(
-                  leading: CircleAvatar(child: Icon(Icons.person_outline)),
-                  title: Text('بائع سوقك'),
-                  subtitle: Text('الإعلانات المنشورة'),
-                ),
-                Expanded(
-                  child: listings.isEmpty
-                      ? const Center(child: Text('لا توجد إعلانات منشورة'))
-                      : ListView.builder(
-                          itemCount: listings.length,
-                          itemBuilder: (context, index) {
-                            final listing = listings[index];
-                            return ListTile(
-                              leading: NetworkImageWithLoader(
-                                listing.imageUrl,
-                                radius: 8,
-                                width: 56,
-                                height: 56,
-                              ),
-                              title: Text(listing.title),
-                              subtitle: Text(
-                                  '${listing.city} · ${listing.formattedPrice}'),
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(
-                                  builder: (_) =>
-                                      ListingDetailsScreen(listing: listing),
-                                ),
-                              ),
-                            );
-                          },
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        CircleAvatar(
+                          radius: 38,
+                          backgroundImage: avatarUrl.isEmpty
+                              ? null
+                              : NetworkImage(avatarUrl),
+                          child: avatarUrl.isEmpty
+                              ? const Icon(Icons.person_outline, size: 38)
+                              : null,
                         ),
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                name.isEmpty ? 'بائع سوقك' : name,
+                                style: Theme.of(context).textTheme.titleLarge,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (isVerified) ...[
+                              const SizedBox(width: 6),
+                              const Icon(
+                                Icons.verified,
+                                color: Color(0xFF1976D2),
+                                size: 20,
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        Text('⭐ $averageRating · $reviewCount تقييم'),
+                        Text('${data.listings.length} إعلان نشط'),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.pushNamed(
+                            context,
+                            productReviewsScreenRoute,
+                            arguments: {
+                              'sellerId': widget.sellerId,
+                              'listingId': firstListingId,
+                            },
+                          ),
+                          icon: const Icon(Icons.star_outline),
+                          label: const Text('عرض التقييمات'),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
+                const SizedBox(height: 12),
+                Text(
+                  'الإعلانات النشطة',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                if (data.listings.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 36),
+                    child: Center(child: Text('لا توجد إعلانات منشورة')),
+                  )
+                else
+                  for (final listing in data.listings)
+                    Card(
+                      child: ListTile(
+                        leading: NetworkImageWithLoader(
+                          listing.imageUrl,
+                          radius: 8,
+                          width: 56,
+                          height: 56,
+                        ),
+                        title: Text(listing.title),
+                        subtitle: Text(
+                          '${listing.city} · ${listing.formattedPrice}',
+                        ),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                ListingDetailsScreen(listing: listing),
+                          ),
+                        ),
+                      ),
+                    ),
                 const AdBanner(),
               ],
             );
           },
         ),
       );
+}
+
+class _SellerProfileData {
+  const _SellerProfileData({
+    required this.profile,
+    required this.listings,
+  });
+
+  final Map<String, Object?>? profile;
+  final List<ListingModel> listings;
 }

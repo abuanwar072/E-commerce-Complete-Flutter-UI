@@ -44,20 +44,6 @@ import 'screen_export.dart';
 // ProductReviewsScreen()
 // SizeGuideScreen()
 // BrandScreen()
-// CartScreen()
-// EmptyCartScreen()
-// PaymentMethodScreen()
-// ThanksForOrderScreen()
-// CurrentPasswordScreen()
-// EditUserInfoScreen()
-// OrdersScreen()
-// OrderProcessingScreen()
-// OrderDetailsScreen()
-// CancleOrderScreen()
-// DelivereOrdersdScreen()
-// AddressesScreen()
-// NoAddressScreen()
-// AddNewAddressScreen()
 // ServerErrorScreen()
 // NoInternetScreen()
 // ChatScreen()
@@ -86,7 +72,11 @@ Route<dynamic> generateRoute(RouteSettings settings) {
       );
     case addListingScreenRoute:
       return MaterialPageRoute(
-        builder: (context) => const AddListingScreen(),
+        builder: (context) => AddListingScreen(
+          listing: settings.arguments is ListingModel
+              ? settings.arguments as ListingModel
+              : null,
+        ),
       );
     case myListingsScreenRoute:
       return MaterialPageRoute(
@@ -206,13 +196,21 @@ Route<dynamic> generateRoute(RouteSettings settings) {
           if (argument is ListingModel) {
             return ListingDetailsScreen(listing: argument);
           }
-          bool isProductAvailable = argument as bool? ?? true;
-          return ProductDetailsScreen(isProductAvailable: isProductAvailable);
+          return const _SimpleInfoScreen(
+            title: 'الإعلان غير متاح',
+            icon: Icons.search_off_outlined,
+            message: 'تعذر فتح هذا الإعلان. ارجع إلى السوق واختر إعلانًا منشورًا.',
+          );
         },
       );
     case productReviewsScreenRoute:
+      final arguments = settings.arguments;
       return MaterialPageRoute(
-        builder: (context) => const ProductReviewsScreen(),
+        builder: (context) => ProductReviewsScreen(
+          sellerId: arguments is Map ? arguments['sellerId'] as String? : null,
+          listingId:
+              arguments is Map ? arguments['listingId'] as String? : null,
+        ),
       );
     // case addReviewsScreenRoute:
     //   return MaterialPageRoute(
@@ -247,11 +245,17 @@ Route<dynamic> generateRoute(RouteSettings settings) {
         builder: (context) => const KidsScreen(),
       );
     case searchScreenRoute:
+      final arguments = settings.arguments;
       return MaterialPageRoute(
         builder: (context) => SearchScreen(
-          initialCategory: settings.arguments is String
-              ? settings.arguments as String
-              : 'الكل',
+          initialCategory: arguments is String
+              ? arguments
+              : arguments is Map
+                  ? arguments['category'] as String? ?? 'الكل'
+                  : 'الكل',
+          initialCountryCode: arguments is Map
+              ? arguments['countryCode'] as String? ?? 'ALL'
+              : 'ALL',
         ),
       );
     // case searchHistoryScreenRoute:
@@ -310,18 +314,6 @@ Route<dynamic> generateRoute(RouteSettings settings) {
     //   return MaterialPageRoute(
     //     builder: (context) => const SelectLanguageScreen(),
     //   );
-    // case noAddressScreenRoute:
-    //   return MaterialPageRoute(
-    //     builder: (context) => const NoAddressScreen(),
-    //   );
-    case addressesScreenRoute:
-      return MaterialPageRoute(
-        builder: (context) => const AddressesScreen(),
-      );
-    // case addNewAddressesScreenRoute:
-    //   return MaterialPageRoute(
-    //     builder: (context) => const AddNewAddressScreen(),
-    //   );
     // case orderProcessingScreenRoute:
     //   return MaterialPageRoute(
     //     builder: (context) => const OrderProcessingScreen(),
@@ -333,14 +325,6 @@ Route<dynamic> generateRoute(RouteSettings settings) {
     // case cancleOrderScreenRoute:
     //   return MaterialPageRoute(
     //     builder: (context) => const CancleOrderScreen(),
-    //   );
-    // case deliveredOrdersScreenRoute:
-    //   return MaterialPageRoute(
-    //     builder: (context) => const DelivereOrdersdScreen(),
-    //   );
-    // case cancledOrdersScreenRoute:
-    //   return MaterialPageRoute(
-    //     builder: (context) => const CancledOrdersScreen(),
     //   );
     case preferencesScreenRoute:
       return MaterialPageRoute(

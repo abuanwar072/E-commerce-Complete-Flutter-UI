@@ -76,13 +76,6 @@ class ProfileScreen extends StatelessWidget {
             },
           ),
           ProfileMenuListTile(
-            text: "العناوين",
-            svgSrc: "assets/icons/Address.svg",
-            press: () {
-              Navigator.pushNamed(context, addressesScreenRoute);
-            },
-          ),
-          ProfileMenuListTile(
             text: "خدمات سوقك المدفوعة",
             svgSrc: "assets/icons/Preferences.svg",
             press: () {
@@ -137,13 +130,6 @@ class ProfileScreen extends StatelessWidget {
             svgSrc: "assets/icons/Language.svg",
             press: () {
               Navigator.pushNamed(context, selectLanguageScreenRoute);
-            },
-          ),
-          ProfileMenuListTile(
-            text: "الموقع",
-            svgSrc: "assets/icons/Location.svg",
-            press: () {
-              Navigator.pushNamed(context, addressesScreenRoute);
             },
           ),
           const SizedBox(height: defaultPadding),

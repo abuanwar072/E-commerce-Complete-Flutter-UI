@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../components/network_image_with_loader.dart';
 import '../../constants.dart';
+import '../../models/listing_model.dart';
 import '../../route/route_constants.dart';
 import '../../services/marketplace_state.dart';
 
@@ -69,13 +70,53 @@ class MyListingsScreen extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    subtitle: Text(
-                      '${listing.category} · ${listing.city}\n${listing.formattedPrice}',
-                      maxLines: 2,
-                    ),
-                    isThreeLine: true,
                     trailing: PopupMenuButton<String>(
                       onSelected: (action) async {
+                        if (action == 'edit') {
+                          await Navigator.pushNamed(
+                            context,
+                            addListingScreenRoute,
+                            arguments: listing,
+                          );
+                          return;
+                        }
+                        if (action == 'sold') {
+                          final confirmed = await showDialog<bool>(
+                            context: context,
+                            builder: (_) => AlertDialog(
+                              title: const Text('تحديد الإعلان كمباع؟'),
+                              content: const Text(
+                                'سيظهر الإعلان بحالة تم البيع ولن يتمكن المشترون من التواصل.',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.pop(context, false),
+                                  child: const Text('إلغاء'),
+                                ),
+                                FilledButton(
+                                  onPressed: () =>
+                                      Navigator.pop(context, true),
+                                  child: const Text('تم البيع'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirmed != true) return;
+                          try {
+                            await state.markListingSold(listing.id);
+                          } catch (error) {
+                            debugPrint('Marking listing sold failed: $error');
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content:
+                                    Text('تعذر تحديث حالة الإعلان. حاول مجددًا.'),
+                              ),
+                            );
+                          }
+                          return;
+                        }
                         if (action != 'delete') return;
                         final confirmed = await showDialog<bool>(
                           context: context,
@@ -107,18 +148,70 @@ class MyListingsScreen extends StatelessWidget {
                           );
                         }
                       },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
+                      itemBuilder: (_) => [
+                        if (listing.status == 'pending' ||
+                            listing.status == 'approved')
+                          const PopupMenuItem(
+                            value: 'edit',
+                            child: Text('تعديل الإعلان'),
+                          ),
+                        if (listing.status == 'approved')
+                          const PopupMenuItem(
+                            value: 'sold',
+                            child: Text('تحديد كـ تم البيع'),
+                          ),
+                        const PopupMenuItem(
                           value: 'delete',
                           child: Text('حذف الإعلان'),
                         ),
                       ],
                     ),
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      productDetailsScreenRoute,
+                      arguments: listing,
+                    ),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${listing.category} · ${listing.city}\n'
+                          '${listing.formattedPrice}',
+                          maxLines: 2,
+                        ),
+                        const SizedBox(height: 4),
+                        Chip(
+                          label: Text(_statusLabel(listing)),
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          backgroundColor: listing.isSold
+                              ? const Color(0xFFB42318)
+                              : listing.status == 'approved'
+                                  ? const Color(0xFFE7F4EA)
+                                  : const Color(0xFFFFF1C2),
+                          labelStyle: TextStyle(
+                            color: listing.isSold
+                                ? Colors.white
+                                : Theme.of(context).colorScheme.onSurface,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                    isThreeLine: true,
                   ),
                 ),
           ],
         ),
       ),
     );
+  }
+
+  static String _statusLabel(ListingModel listing) {
+    if (listing.isSold) return 'تم البيع';
+    if (listing.status == 'pending') return 'قيد المراجعة';
+    if (listing.status == 'rejected') return 'مرفوض';
+    return 'نشط';
   }
 }

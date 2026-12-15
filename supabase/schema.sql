@@ -1,6 +1,9 @@
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   email text not null,
+  full_name text not null default '',
+  avatar_url text not null default '',
+  is_verified boolean not null default false,
   role text not null default 'buyer'
     check (role in ('buyer', 'supervisor', 'admin')),
   is_active boolean not null default true,
@@ -12,10 +15,12 @@ create table if not exists public.listings (
   title text not null,
   category text not null,
   location text not null,
+  country_code text not null default 'YE'
+    check (country_code in ('YE', 'SA')),
   city text not null default '',
   price bigint not null check (price >= 0),
   currency text not null default 'YER'
-    check (currency in ('YER', 'SAR', 'USD')),
+    check (currency in ('YER', 'SAR')),
   condition text not null default 'used'
     check (condition in ('new', 'used')),
   phone_number text not null default '',
@@ -26,17 +31,26 @@ create table if not exists public.listings (
   is_featured boolean not null default false,
   created_by uuid not null references public.profiles (id) on delete cascade,
   status text not null default 'pending'
-    check (status in ('pending', 'approved', 'rejected')),
+    check (status in ('pending', 'approved', 'rejected', 'sold')),
   created_at timestamptz not null default now()
 );
 
+alter table public.profiles
+  add column if not exists full_name text not null default '';
+alter table public.profiles
+  add column if not exists avatar_url text not null default '';
+alter table public.profiles
+  add column if not exists is_verified boolean not null default false;
 alter table public.listings
   add column if not exists image_urls text[] not null default '{}';
+alter table public.listings
+  add column if not exists country_code text not null default 'YE'
+    check (country_code in ('YE', 'SA'));
 alter table public.listings
   add column if not exists city text not null default '';
 alter table public.listings
   add column if not exists currency text not null default 'YER'
-    check (currency in ('YER', 'SAR', 'USD'));
+    check (currency in ('YER', 'SAR'));
 alter table public.listings
   add column if not exists condition text not null default 'used'
     check (condition in ('new', 'used'));
@@ -47,7 +61,41 @@ alter table public.listings
 update public.listings
 set city = location
 where city = '';
+update public.listings
+set country_code = 'SA',
+    currency = 'SAR'
+where country_code = 'YE'
+  and city in (
+    'الرياض', 'جدة', 'مكة', 'مكة المكرمة', 'المدينة', 'المدينة المنورة',
+    'الدمام', 'الخبر',
+    'الطائف', 'أبها', 'تبوك', 'بريدة', 'القصيم', 'حائل', 'جازان', 'نجران',
+    'ينبع', 'الأحساء', 'الجبيل', 'عرعر', 'سكاكا', 'الباحة'
+  );
+update public.listings set city = 'مكة المكرمة' where city = 'مكة';
+update public.listings set city = 'المدينة المنورة' where city = 'المدينة';
+update public.listings
+set currency = case when country_code = 'SA' then 'SAR' else 'YER' end
+where currency not in ('YER', 'SAR');
+alter table public.listings
+  drop constraint if exists listings_currency_check;
+alter table public.listings
+  add constraint listings_currency_check
+  check (currency in ('YER', 'SAR'));
+alter table public.listings
+  drop constraint if exists listings_country_currency_check;
+alter table public.listings
+  add constraint listings_country_currency_check
+  check (
+    (country_code = 'YE' and currency = 'YER')
+    or (country_code = 'SA' and currency = 'SAR')
+  );
+alter table public.listings
+  drop constraint if exists listings_status_check;
+alter table public.listings
+  add constraint listings_status_check
+  check (status in ('pending', 'approved', 'rejected', 'sold'));
 
+-- Legacy commerce tables are retained for existing installations only.
 create table if not exists public.orders (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
@@ -113,6 +161,17 @@ create table if not exists public.reports (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.seller_reviews (
+  id uuid primary key default gen_random_uuid(),
+  seller_id uuid not null references public.profiles (id) on delete cascade,
+  reviewer_id uuid not null references public.profiles (id) on delete cascade,
+  listing_id text not null references public.listings (id) on delete cascade,
+  rating integer not null check (rating between 1 and 5),
+  comment text not null default '',
+  created_at timestamptz not null default now(),
+  unique (seller_id, reviewer_id, listing_id)
+);
+
 create index if not exists listings_status_featured_created_idx
   on public.listings (status, is_featured desc, created_at desc);
 create index if not exists listings_created_by_created_idx
@@ -125,6 +184,107 @@ create index if not exists messages_conversation_created_idx
   on public.messages (conversation_id, created_at);
 create index if not exists reports_status_created_idx
   on public.reports (status, created_at desc);
+create index if not exists listings_country_city_status_idx
+  on public.listings (country_code, city, status);
+create index if not exists seller_reviews_seller_created_idx
+  on public.seller_reviews (seller_id, created_at desc);
+
+create or replace function public.search_listings(
+  search_text text default null,
+  target_country_code text default null,
+  target_city text default null,
+  target_category text default null,
+  min_price bigint default null,
+  max_price bigint default null,
+  target_condition text default null
+)
+returns setof public.listings
+language sql
+stable
+set search_path = ''
+as $$
+  select l.*
+  from public.listings l
+  where l.status = 'approved'
+    and (
+      nullif(btrim(search_text), '') is null
+      or l.title ilike '%' || btrim(search_text) || '%'
+      or l.description ilike '%' || btrim(search_text) || '%'
+    )
+    and (target_country_code is null or l.country_code = target_country_code)
+    and (target_city is null or l.city = target_city)
+    and (
+      target_category is null
+      or l.category = target_category
+      or (
+        target_category in ('الإلكترونيات', 'الكترونيات')
+        and l.category in ('هواتف', 'أجهزة كمبيوتر', 'الإلكترونيات', 'الكترونيات')
+      )
+      or (
+        target_category in ('الأثاث والديكور', 'اثاث', 'أثاث')
+        and l.category in ('الأثاث والديكور', 'اثاث', 'أثاث')
+      )
+    )
+    and (min_price is null or l.price >= min_price)
+    and (max_price is null or l.price <= max_price)
+    and (target_condition is null or l.condition = target_condition)
+  order by l.is_featured desc, l.created_at desc
+  limit 250;
+$$;
+
+create or replace function public.get_public_seller_profile(
+  target_seller_id uuid
+)
+returns table (
+  full_name text,
+  avatar_url text,
+  is_verified boolean,
+  average_rating numeric,
+  review_count bigint
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select
+    coalesce(nullif(p.full_name, ''), 'بائع سوقك'),
+    p.avatar_url,
+    p.is_verified,
+    coalesce(avg(r.rating), 0)::numeric,
+    count(r.id)
+  from public.profiles p
+  left join public.seller_reviews r on r.seller_id = p.id
+  where p.id = target_seller_id and p.is_active
+  group by p.id, p.full_name, p.avatar_url, p.is_verified;
+$$;
+
+create or replace function public.mark_listing_sold(
+  target_listing_id text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  current_user_id uuid := (select auth.uid());
+begin
+  if current_user_id is null or not public.is_active_user() then
+    raise exception 'Active sign-in required';
+  end if;
+
+  update public.listings
+  set status = 'sold'
+  where id = target_listing_id
+    and created_by = current_user_id
+    and status = 'approved';
+
+  if not found then
+    raise exception 'Approved listing not found for current seller';
+  end if;
+end;
+$$;
 
 create or replace function public.create_profile_for_new_user()
 returns trigger
@@ -133,8 +293,13 @@ security definer
 set search_path = ''
 as $$
 begin
-  insert into public.profiles (id, email)
-  values (new.id, coalesce(new.email, ''));
+  insert into public.profiles (id, email, full_name, avatar_url)
+  values (
+    new.id,
+    coalesce(new.email, ''),
+    coalesce(new.raw_user_meta_data ->> 'full_name', ''),
+    coalesce(new.raw_user_meta_data ->> 'avatar_url', '')
+  );
   return new;
 end;
 $$;
@@ -184,8 +349,10 @@ alter table public.addresses enable row level security;
 alter table public.conversations enable row level security;
 alter table public.messages enable row level security;
 alter table public.reports enable row level security;
+alter table public.seller_reviews enable row level security;
 
 grant select on public.profiles to authenticated;
+grant update (full_name, avatar_url) on public.profiles to authenticated;
 grant select on public.listings to anon, authenticated;
 grant insert, update, delete on public.listings to authenticated;
 grant select, insert on public.orders to authenticated;
@@ -195,11 +362,19 @@ grant select, insert, update, delete on public.addresses to authenticated;
 grant select on public.conversations to authenticated;
 grant select, insert on public.messages to authenticated;
 grant select, insert on public.reports to authenticated;
+grant select on public.seller_reviews to anon, authenticated;
+grant insert on public.seller_reviews to authenticated;
 
 drop policy if exists "Users read own profile and staff read all" on public.profiles;
 create policy "Users read own profile and staff read all"
   on public.profiles for select to authenticated
   using (id = (select auth.uid()) or (select public.has_staff_role()));
+
+drop policy if exists "Users update own public profile" on public.profiles;
+create policy "Users update own public profile"
+  on public.profiles for update to authenticated
+  using (id = (select auth.uid()) and (select public.is_active_user()))
+  with check (id = (select auth.uid()) and (select public.is_active_user()));
 
 drop policy if exists "Staff update profiles" on public.profiles;
 create policy "Staff update profiles"
@@ -211,7 +386,7 @@ drop policy if exists "Approved listings are public" on public.listings;
 create policy "Approved listings are public"
   on public.listings for select to anon, authenticated
   using (
-    status = 'approved'
+    status in ('approved', 'sold')
     or created_by = (select auth.uid())
     or (select public.has_staff_role())
   );
@@ -241,7 +416,7 @@ create policy "Owners update own listings"
   on public.listings for update to authenticated
   using (
     created_by = (select auth.uid())
-    and status = 'pending'
+    and status in ('pending', 'approved')
     and (select public.is_active_user())
   )
   with check (
@@ -370,6 +545,27 @@ create policy "Staff read reports"
   on public.reports for select to authenticated
   using ((select public.has_staff_role()));
 
+drop policy if exists "Public read seller reviews" on public.seller_reviews;
+create policy "Public read seller reviews"
+  on public.seller_reviews for select to anon, authenticated
+  using (true);
+
+drop policy if exists "Users review other sellers" on public.seller_reviews;
+create policy "Users review other sellers"
+  on public.seller_reviews for insert to authenticated
+  with check (
+    reviewer_id = (select auth.uid())
+    and seller_id <> (select auth.uid())
+    and (select public.is_active_user())
+    and exists (
+      select 1
+      from public.listings l
+      where l.id = listing_id
+        and l.created_by = seller_id
+        and l.status in ('approved', 'sold')
+    )
+  );
+
 create or replace function public.get_or_create_conversation(
   target_listing_id text
 )
@@ -407,60 +603,6 @@ begin
   returning id into conversation_id;
 
   return conversation_id;
-end;
-$$;
-
-create or replace function public.create_order_from_cart()
-returns uuid
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  current_user_id uuid := (select auth.uid());
-  order_title text;
-  order_total bigint;
-  created_order_id uuid;
-begin
-  if current_user_id is null or not public.is_active_user() then
-    raise exception 'Active sign-in required';
-  end if;
-
-  if not exists (
-    select 1
-    from public.cart_items ci
-    where ci.user_id = current_user_id
-  ) then
-    raise exception 'Cart is empty';
-  end if;
-
-  if exists (
-    select 1
-    from public.cart_items ci
-    join public.listings l on l.id = ci.listing_id
-    where ci.user_id = current_user_id
-      and l.status <> 'approved'
-  ) then
-    raise exception 'Cart contains an unavailable listing';
-  end if;
-
-  select
-    string_agg(l.title || ' × ' || ci.quantity, '، '),
-    sum(l.price * ci.quantity)
-  into order_title, order_total
-  from public.cart_items ci
-  join public.listings l on l.id = ci.listing_id
-  where ci.user_id = current_user_id
-    and l.status = 'approved';
-
-  insert into public.orders (user_id, title, total, status)
-  values (current_user_id, order_title, order_total, 'قيد المراجعة')
-  returning id into created_order_id;
-
-  delete from public.cart_items
-  where user_id = current_user_id;
-
-  return created_order_id;
 end;
 $$;
 
@@ -552,50 +694,27 @@ begin
 end;
 $$;
 
-create or replace function public.set_order_status(
-  target_order_id uuid,
-  target_status text
-)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  if not public.has_staff_role() then
-    raise exception 'Staff access required';
-  end if;
-  if target_status not in (
-    'قيد المراجعة',
-    'قيد التوصيل',
-    'تم التسليم',
-    'ملغي'
-  ) then
-    raise exception 'Invalid order status';
-  end if;
-  update public.orders
-  set status = target_status
-  where id = target_order_id;
-end;
-$$;
-
+drop function if exists public.create_order_from_cart();
+drop function if exists public.set_order_status(uuid, text);
 revoke all on function public.set_profile_active(uuid, boolean) from public;
 revoke all on function public.moderate_listing(text, text) from public;
 revoke all on function public.set_listing_featured(text, boolean) from public;
 revoke all on function public.set_report_status(uuid, text) from public;
-revoke all on function public.set_order_status(uuid, text) from public;
 revoke all on function public.get_or_create_conversation(text) from public;
-revoke all on function public.create_order_from_cart() from public;
 grant execute on function public.set_profile_active(uuid, boolean) to authenticated;
 grant execute on function public.moderate_listing(text, text) to authenticated;
 grant execute on function public.set_listing_featured(text, boolean)
   to authenticated;
 grant execute on function public.set_report_status(uuid, text)
   to authenticated;
-grant execute on function public.set_order_status(uuid, text) to authenticated;
 grant execute on function public.get_or_create_conversation(text)
   to authenticated;
-grant execute on function public.create_order_from_cart() to authenticated;
+grant execute on function public.search_listings(
+  text, text, text, text, bigint, bigint, text
+) to anon, authenticated;
+grant execute on function public.get_public_seller_profile(uuid)
+  to anon, authenticated;
+grant execute on function public.mark_listing_sold(text) to authenticated;
 
 do $$
 begin

@@ -19,7 +19,6 @@ class MarketplaceState extends ChangeNotifier {
   final List<ListingModel> listings = [];
 
   final Set<String> favoriteIds = {};
-  final Map<String, int> cart = {};
   final List<ListingModel> myListings = [];
 
   Future<void> _load() async {
@@ -84,7 +83,6 @@ class MarketplaceState extends ChangeNotifier {
     if (user == null) {
       if (SupabaseService.isConfigured) {
         favoriteIds.clear();
-        cart.clear();
       } else {
         await _loadLocalPreferences(db);
       }
@@ -94,28 +92,16 @@ class MarketplaceState extends ChangeNotifier {
     final localFavorites = (await db.query('favorites'))
         .map((row) => row['listingId'] as String)
         .toSet();
-    final localCartRows = await db.query('cart');
-    final localCart = {
-      for (final row in localCartRows)
-        row['listingId'] as String: row['quantity'] as int,
-    };
-
     await SupabaseService.mergeLocalPreferences(
       favoriteIds: localFavorites,
-      cart: localCart,
     );
     final remoteFavorites = await SupabaseService.loadFavorites();
-    final remoteCart = await SupabaseService.loadCart();
     if (SupabaseService.currentUser?.id != user.id) return;
 
     favoriteIds
       ..clear()
       ..addAll(remoteFavorites);
-    cart
-      ..clear()
-      ..addAll(remoteCart);
     await db.delete('favorites');
-    await db.delete('cart');
   }
 
   Future<void> _loadLocalPreferences(DatabaseExecutor db) async {
@@ -124,12 +110,6 @@ class MarketplaceState extends ChangeNotifier {
       ..clear()
       ..addAll(favoriteRows.map((row) => row['listingId'] as String));
 
-    final cartRows = await db.query('cart');
-    cart
-      ..clear()
-      ..addEntries(cartRows.map(
-        (row) => MapEntry(row['listingId'] as String, row['quantity'] as int),
-      ));
   }
 
   Future<void> _seedDatabase(Database db) async {
@@ -139,6 +119,9 @@ class MarketplaceState extends ChangeNotifier {
         title: 'آيفون بحالة ممتازة',
         category: 'هواتف',
         location: 'الرياض',
+        countryCode: 'SA',
+        city: 'الرياض',
+        currency: 'SAR',
         price: 3200,
         imageUrl: 'assets/screens/Product detail.png',
         description: 'جهاز مختبر ونظيف مع علبة الشاحن، الاستخدام خفيف.',
@@ -149,6 +132,9 @@ class MarketplaceState extends ChangeNotifier {
         title: 'تويوتا موديل حديث',
         category: 'السيارات',
         location: 'جدة',
+        countryCode: 'SA',
+        city: 'جدة',
+        currency: 'SAR',
         price: 98000,
         imageUrl: 'assets/screens/Cart_2.png',
         description: 'سيارة بحالة جيدة، صيانة دورية وكل الأوراق مكتملة.',
@@ -159,6 +145,9 @@ class MarketplaceState extends ChangeNotifier {
         title: 'شقة مؤثثة للإيجار',
         category: 'العقارات',
         location: 'الدمام',
+        countryCode: 'SA',
+        city: 'الدمام',
+        currency: 'SAR',
         price: 28000,
         imageUrl: 'assets/screens/Addresses.png',
         description: 'شقة واسعة قرب الخدمات، عقد سنوي ودعم من البائع.',
@@ -168,6 +157,9 @@ class MarketplaceState extends ChangeNotifier {
         title: 'لابتوب للعمل والدراسة',
         category: 'الإلكترونيات',
         location: 'مكة',
+        countryCode: 'SA',
+        city: 'مكة المكرمة',
+        currency: 'SAR',
         price: 2700,
         imageUrl: 'assets/screens/SEARCH_1.png',
         description: 'أداء قوي للاستخدام اليومي مع ضمان وملحقات أصلية.',
@@ -177,9 +169,24 @@ class MarketplaceState extends ChangeNotifier {
         title: 'طقم جلسة جديد',
         category: 'اثاث',
         location: 'الرياض',
+        countryCode: 'SA',
+        city: 'الرياض',
+        currency: 'SAR',
         price: 1850,
         imageUrl: 'assets/screens/Cart_1.png',
         description: 'جلسة نظيفة وفاخرة، قابل للتفاوض عند المعاينة.',
+      ),
+      ListingModel(
+        id: 'demo-yemen-car',
+        title: 'سيارة عائلية للبيع',
+        category: 'السيارات',
+        location: 'صنعاء',
+        countryCode: 'YE',
+        city: 'صنعاء',
+        currency: 'YER',
+        price: 8500000,
+        imageUrl: 'assets/screens/Cart_2.png',
+        description: 'إعلان تجريبي من سوقك في اليمن.',
       ),
     ];
 
@@ -207,6 +214,7 @@ class MarketplaceState extends ChangeNotifier {
         'title': listing.title,
         'category': listing.category,
         'location': listing.location,
+        'countryCode': listing.countryCode,
         'city': listing.city.isEmpty ? listing.location : listing.city,
         'price': listing.price,
         'currency': listing.currency,
@@ -242,6 +250,7 @@ class MarketplaceState extends ChangeNotifier {
       title: row['title'] as String,
       category: row['category'] as String,
       location: row['location'] as String,
+      countryCode: row['countryCode'] as String? ?? 'YE',
       city: (row['city'] as String? ?? '').isEmpty
           ? row['location'] as String? ?? ''
           : row['city'] as String,
@@ -254,6 +263,7 @@ class MarketplaceState extends ChangeNotifier {
       imageUrls: imageUrls,
       description: row['description'] as String,
       isFeatured: row['isFeatured'] == 1,
+      status: row['status'] as String? ?? 'approved',
     );
   }
 
@@ -268,22 +278,12 @@ class MarketplaceState extends ChangeNotifier {
     return result;
   }
 
-  int get cartCount => cart.values.fold(0, (sum, quantity) => sum + quantity);
-
   ListingModel? listingById(String id) {
     for (final listing in [...listings, ...myListings]) {
       if (listing.id == id) return listing;
     }
     return null;
   }
-
-  int get cartTotal => cart.entries.fold(
-        0,
-        (sum, entry) {
-          final listing = listingById(entry.key);
-          return sum + (listing?.price ?? 0) * entry.value;
-        },
-      );
 
   Future<void> toggleFavorite(String id) async {
     final shouldFavorite = !favoriteIds.contains(id);
@@ -309,52 +309,6 @@ class MarketplaceState extends ChangeNotifier {
     } else {
       await db.delete('favorites', where: 'listingId = ?', whereArgs: [id]);
     }
-  }
-
-  Future<void> addToCart(ListingModel listing) async {
-    final quantity = (cart[listing.id] ?? 0) + 1;
-    if (SupabaseService.isConfigured && SupabaseService.currentUser != null) {
-      await SupabaseService.setCartItem(listing.id, quantity);
-    } else {
-      await _persistCartItem(listing.id, quantity);
-    }
-    cart[listing.id] = quantity;
-    notifyListeners();
-  }
-
-  Future<void> removeFromCart(String id) async {
-    if (SupabaseService.isConfigured && SupabaseService.currentUser != null) {
-      await SupabaseService.removeCartItem(id);
-    } else {
-      await _persistRemoveCartItem(id);
-    }
-    cart.remove(id);
-    notifyListeners();
-  }
-
-  Future<void> setCartQuantity(String id, int quantity) async {
-    if (quantity < 1 || quantity > 99) return;
-    if (SupabaseService.isConfigured && SupabaseService.currentUser != null) {
-      await SupabaseService.setCartItem(id, quantity);
-    } else {
-      await _persistCartItem(id, quantity);
-    }
-    cart[id] = quantity;
-    notifyListeners();
-  }
-
-  Future<void> _persistCartItem(String id, int quantity) async {
-    final db = await LocalDatabase.instance.database;
-    await db.insert(
-      'cart',
-      {'listingId': id, 'quantity': quantity},
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
-  }
-
-  Future<void> _persistRemoveCartItem(String id) async {
-    final db = await LocalDatabase.instance.database;
-    await db.delete('cart', where: 'listingId = ?', whereArgs: [id]);
   }
 
   Future<void> addListing(ListingModel listing) async {
@@ -384,6 +338,26 @@ class MarketplaceState extends ChangeNotifier {
     await refreshListings();
   }
 
+  Future<void> markListingSold(String id) async {
+    final listing = listingById(id);
+    if (listing == null || listing.status != 'approved') {
+      throw StateError('Only an active listing can be marked as sold.');
+    }
+    if (SupabaseService.isConfigured) {
+      await SupabaseService.markListingSold(id);
+    } else {
+      final db = await LocalDatabase.instance.database;
+      final updated = await db.update(
+        'listings',
+        {'status': 'sold'},
+        where: 'id = ? AND isMine = 1 AND status = ?',
+        whereArgs: [id, 'approved'],
+      );
+      if (updated != 1) throw StateError('Listing could not be marked sold.');
+    }
+    await refreshListings();
+  }
+
   Future<void> deleteListing(String id) async {
     if (SupabaseService.isConfigured) {
       await SupabaseService.deleteListing(id);
@@ -391,7 +365,6 @@ class MarketplaceState extends ChangeNotifier {
       final db = await LocalDatabase.instance.database;
       await db.delete('listings', where: 'id = ?', whereArgs: [id]);
       await db.delete('favorites', where: 'listingId = ?', whereArgs: [id]);
-      await db.delete('cart', where: 'listingId = ?', whereArgs: [id]);
     }
     await refreshListings();
   }
@@ -443,7 +416,6 @@ class MarketplaceState extends ChangeNotifier {
     myListings.clear();
     if (SupabaseService.isConfigured) {
       favoriteIds.clear();
-      cart.clear();
     } else {
       final db = await LocalDatabase.instance.database;
       await _loadLocalPreferences(db);
@@ -451,35 +423,6 @@ class MarketplaceState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> placeOrder() async {
-    if (cart.isEmpty) return;
-    final items = [...listings, ...myListings]
-        .where((listing) => cart.containsKey(listing.id))
-        .toList();
-    final titles = items.map((listing) => listing.title).join('، ');
-    if (SupabaseService.isConfigured) {
-      await SupabaseService.createOrderFromCart();
-      cart.clear();
-      notifyListeners();
-      return;
-    }
-
-    final db = await LocalDatabase.instance.database;
-    await db.insert(
-      'orders',
-      {
-        'id': 'order-${DateTime.now().millisecondsSinceEpoch}',
-        'title': titles.isEmpty ? 'طلب سوقك' : titles,
-        'status': 'قيد المراجعة',
-        'createdAt': DateTime.now().toIso8601String(),
-        'total': cartTotal,
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
-    await db.delete('cart');
-    cart.clear();
-    notifyListeners();
-  }
 }
 
 class MarketplaceScope extends InheritedNotifier<MarketplaceState> {

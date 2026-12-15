@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -139,22 +138,8 @@ class SupabaseService {
     return rows.map((row) => row['listing_id'] as String).toSet();
   }
 
-  static Future<Map<String, int>> loadCart() async {
-    final user = currentUser;
-    if (user == null) return {};
-    final rows = await client
-        .from('cart_items')
-        .select('listing_id,quantity')
-        .eq('user_id', user.id);
-    return {
-      for (final row in rows)
-        row['listing_id'] as String: (row['quantity'] as num).toInt(),
-    };
-  }
-
   static Future<void> mergeLocalPreferences({
     required Set<String> favoriteIds,
-    required Map<String, int> cart,
   }) async {
     final user = currentUser;
     if (user == null) return;
@@ -169,21 +154,6 @@ class SupabaseService {
           );
     }
 
-    if (cart.isNotEmpty) {
-      final remoteCart = await loadCart();
-      await client.from('cart_items').upsert(
-            cart.entries
-                .map((item) => {
-                      'user_id': user.id,
-                      'listing_id': item.key,
-                      'quantity':
-                          math.max(item.value, remoteCart[item.key] ?? 0),
-                      'updated_at': DateTime.now().toIso8601String(),
-                    })
-                .toList(),
-            onConflict: 'user_id,listing_id',
-          );
-    }
   }
 
   static Future<void> setFavorite(String listingId, bool isFavorite) async {
@@ -204,87 +174,6 @@ class SupabaseService {
     }
   }
 
-  static Future<void> setCartItem(String listingId, int quantity) async {
-    final user = currentUser;
-    if (user == null) throw StateError('Sign in to sync your cart.');
-    await client.from('cart_items').upsert(
-      {
-        'user_id': user.id,
-        'listing_id': listingId,
-        'quantity': quantity,
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      onConflict: 'user_id,listing_id',
-    );
-  }
-
-  static Future<void> removeCartItem(String listingId) async {
-    final user = currentUser;
-    if (user == null) throw StateError('Sign in to sync your cart.');
-    await client
-        .from('cart_items')
-        .delete()
-        .eq('user_id', user.id)
-        .eq('listing_id', listingId);
-  }
-
-  static Future<void> clearCart() async {
-    final user = currentUser;
-    if (user == null) throw StateError('Sign in to sync your cart.');
-    await client.from('cart_items').delete().eq('user_id', user.id);
-  }
-
-  static Future<List<Map<String, Object?>>> loadAddresses() async {
-    final user = currentUser;
-    if (user == null) return [];
-    final rows = await client
-        .from('addresses')
-        .select()
-        .eq('user_id', user.id)
-        .order('is_default', ascending: false)
-        .order('created_at', ascending: false);
-    return rows.cast<Map<String, Object?>>();
-  }
-
-  static Future<void> saveAddress({
-    required String id,
-    required String label,
-    required String recipient,
-    required String phone,
-    required String details,
-  }) async {
-    final user = currentUser;
-    if (user == null) throw StateError('Sign in before saving an address.');
-    await client.from('addresses').insert({
-      'id': id,
-      'user_id': user.id,
-      'label': label,
-      'recipient': recipient,
-      'phone': phone,
-      'details': details,
-      'is_default': false,
-    });
-  }
-
-  static Future<void> setDefaultAddress(String id) async {
-    final user = currentUser;
-    if (user == null) throw StateError('Sign in before updating an address.');
-    await client
-        .from('addresses')
-        .update({'is_default': false}).eq('user_id', user.id);
-    await client
-        .from('addresses')
-        .update({'is_default': true})
-        .eq('user_id', user.id)
-        .eq('id', id);
-  }
-
-  static Future<void> deleteAddress(String id) async {
-    final user = currentUser;
-    if (user == null) throw StateError('Sign in before deleting an address.');
-    await client.from('addresses').delete().eq('user_id', user.id).eq('id', id);
-  }
-
   static Future<List<Map<String, dynamic>>> loadConversations() async {
     final user = currentUser;
     if (user == null) return [];
@@ -303,6 +192,79 @@ class SupabaseService {
         .eq('status', 'approved')
         .order('created_at', ascending: false);
     return rows.map(_listingFromRow).toList();
+  }
+
+  static Future<Map<String, Object?>?> loadSellerProfile(
+    String sellerId,
+  ) async {
+    final response = await client.rpc(
+      'get_public_seller_profile',
+      params: {'target_seller_id': sellerId},
+    );
+    if (response is! List || response.isEmpty) return null;
+    return Map<String, Object?>.from(response.first as Map);
+  }
+
+  static Future<Map<String, Object?>?> loadMySellerProfile() async {
+    final user = currentUser;
+    if (user == null) return null;
+    final response = await client
+        .from('profiles')
+        .select('full_name,avatar_url')
+        .eq('id', user.id)
+        .maybeSingle();
+    return response == null ? null : Map<String, Object?>.from(response);
+  }
+
+  static Future<void> updateMySellerProfile({
+    required String fullName,
+    required String avatarUrl,
+  }) async {
+    final user = currentUser;
+    if (user == null) throw StateError('Sign in before updating your profile.');
+    final response = await client
+        .from('profiles')
+        .update({
+          'full_name': fullName.trim(),
+          'avatar_url': avatarUrl.trim(),
+        })
+        .eq('id', user.id)
+        .select('id')
+        .maybeSingle();
+    if (response == null) {
+      throw StateError('Seller profile not found or cannot be updated.');
+    }
+  }
+
+  static Future<List<Map<String, Object?>>> loadSellerReviews(
+    String sellerId,
+  ) async {
+    final rows = await client
+        .from('seller_reviews')
+        .select('id,reviewer_id,listing_id,rating,comment,created_at')
+        .eq('seller_id', sellerId)
+        .order('created_at', ascending: false);
+    return rows.cast<Map<String, Object?>>();
+  }
+
+  static Future<void> createSellerReview({
+    required String sellerId,
+    required String listingId,
+    required int rating,
+    required String comment,
+  }) async {
+    final user = currentUser;
+    if (user == null) throw StateError('Sign in before rating a seller.');
+    if (rating < 1 || rating > 5) {
+      throw ArgumentError.value(rating, 'rating', 'Must be between 1 and 5.');
+    }
+    await client.from('seller_reviews').insert({
+      'seller_id': sellerId,
+      'reviewer_id': user.id,
+      'listing_id': listingId,
+      'rating': rating,
+      'comment': comment.trim(),
+    });
   }
 
   static Future<String> createOrGetConversation(String listingId) async {
@@ -343,39 +305,30 @@ class SupabaseService {
   static Future<List<ListingModel>> loadListings({
     String? query,
     String? category,
-    String? location,
+    String? countryCode,
+    String? city,
     String? condition,
-    String? currency,
     int? minPrice,
     int? maxPrice,
   }) async {
-    var request = client.from('listings').select().eq('status', 'approved');
-    if (query != null && query.trim().isNotEmpty) {
-      request = request.ilike('title', '%${query.trim()}%');
+    final rows = await client.rpc(
+      'search_listings',
+      params: {
+        'search_text': query?.trim().isEmpty == true ? null : query?.trim(),
+        'target_country_code': countryCode,
+        'target_city': city,
+        'target_category': category,
+        'min_price': minPrice,
+        'max_price': maxPrice,
+        'target_condition': condition,
+      },
+    );
+    if (rows is! List) {
+      throw StateError('Supabase returned an invalid listing result.');
     }
-    if (category != null && category != 'الكل') {
-      request = request.eq('category', category);
-    }
-    if (location != null && location != 'الكل') {
-      request = request.eq('city', location);
-    }
-    if (condition != null && condition != 'الكل') {
-      request = request.eq('condition', condition);
-    }
-    if (currency != null && currency != 'الكل') {
-      request = request.eq('currency', currency);
-    }
-    if (minPrice != null) {
-      request = request.gte('price', minPrice);
-    }
-    if (maxPrice != null) {
-      request = request.lte('price', maxPrice);
-    }
-    final rows = await request.order('is_featured', ascending: false).order(
-          'created_at',
-          ascending: false,
-        );
-    return rows.map(_listingFromRow).toList();
+    return rows
+        .map((row) => _listingFromRow(Map<String, dynamic>.from(row as Map)))
+        .toList();
   }
 
   static Future<List<ListingModel>> loadMyListings() async {
@@ -405,6 +358,7 @@ class SupabaseService {
       'title': listing.title,
       'category': listing.category,
       'location': listing.location,
+      'country_code': listing.countryCode,
       'city': listing.city.isEmpty ? listing.location : listing.city,
       'price': listing.price,
       'currency': listing.currency,
@@ -424,12 +378,13 @@ class SupabaseService {
   static Future<void> updateMyPendingListing(ListingModel listing) async {
     final user = currentUser;
     if (user == null) throw StateError('Sign in before editing a listing.');
-    await client
+    final response = await client
         .from('listings')
         .update({
           'title': listing.title,
           'category': listing.category,
           'location': listing.location,
+          'country_code': listing.countryCode,
           'city': listing.city.isEmpty ? listing.location : listing.city,
           'price': listing.price,
           'currency': listing.currency,
@@ -441,10 +396,26 @@ class SupabaseService {
               ? (listing.imageUrl.isEmpty ? <String>[] : [listing.imageUrl])
               : listing.imageUrls,
           'description': listing.description,
+          'status': 'pending',
         })
         .eq('id', listing.id)
         .eq('created_by', user.id)
-        .eq('status', 'pending');
+        .inFilter('status', ['pending', 'approved'])
+        .select('id')
+        .maybeSingle();
+    if (response == null) {
+      throw StateError('Listing not found or cannot be edited.');
+    }
+  }
+
+  static Future<void> markListingSold(String listingId) async {
+    final response = await client.rpc(
+      'mark_listing_sold',
+      params: {'target_listing_id': listingId},
+    );
+    if (response != null) {
+      throw StateError('Supabase returned an unexpected sold status response.');
+    }
   }
 
   static Future<String> uploadListingImage(String filePath) async {
@@ -610,21 +581,6 @@ class SupabaseService {
     });
   }
 
-  static Future<List<Map<String, Object?>>> loadOrders() async {
-    final rows = await client
-        .from('orders')
-        .select()
-        .order('created_at', ascending: false);
-    return rows.cast<Map<String, Object?>>();
-  }
-
-  static Future<void> setOrderStatus(String id, String status) async {
-    await client.rpc('set_order_status', params: {
-      'target_order_id': id,
-      'target_status': status,
-    });
-  }
-
   static Future<List<Map<String, Object?>>> loadPaidServices() async {
     final rows = await client
         .from('service_catalog')
@@ -676,18 +632,12 @@ class SupabaseService {
     }
   }
 
-  static Future<void> createOrderFromCart() async {
-    final response = await client.rpc('create_order_from_cart');
-    if (response is! String) {
-      throw StateError('Supabase returned an invalid order identifier.');
-    }
-  }
-
   static ListingModel _listingFromRow(Map<String, dynamic> row) => ListingModel(
         id: row['id'] as String,
         title: row['title'] as String,
         category: row['category'] as String,
         location: row['location'] as String,
+        countryCode: row['country_code'] as String? ?? 'YE',
         city: (row['city'] as String? ?? '').isEmpty
             ? row['location'] as String? ?? ''
             : row['city'] as String,
@@ -707,6 +657,7 @@ class SupabaseService {
                 : [row['image_url'] as String],
         description: row['description'] as String? ?? '',
         isFeatured: row['is_featured'] as bool? ?? false,
+        status: row['status'] as String? ?? 'approved',
         createdBy: row['created_by'] as String?,
         createdAt: DateTime.tryParse(row['created_at'] as String? ?? ''),
       );

@@ -8,6 +8,7 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
 import '../../constants.dart';
+import '../../constants/locations.dart';
 import '../../models/listing_model.dart';
 import '../../route/route_constants.dart';
 import '../../services/app_feedback.dart';
@@ -15,7 +16,9 @@ import '../../services/marketplace_state.dart';
 import '../../services/supabase_service.dart';
 
 class AddListingScreen extends StatefulWidget {
-  const AddListingScreen({super.key});
+  const AddListingScreen({super.key, this.listing});
+
+  final ListingModel? listing;
 
   @override
   State<AddListingScreen> createState() => _AddListingScreenState();
@@ -31,13 +34,42 @@ class _AddListingScreenState extends State<AddListingScreen> {
   final _description = TextEditingController();
   String _category = 'هواتف';
   String _city = 'صنعاء';
+  String _countryCode = 'YE';
   String _currency = 'YER';
   String _condition = 'used';
   String _imageUrl = '';
   final List<XFile> _pickedImages = [];
   final List<Uint8List> _imageBytes = [];
+  final List<String> _existingImageUrls = [];
   bool _isPickingImage = false;
   bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final listing = widget.listing;
+    if (listing == null) return;
+    _title.text = listing.title;
+    _price.text = listing.price.toString();
+    _location.text = listing.location == listing.city ? '' : listing.location;
+    _phone.text = listing.phoneNumber;
+    _whatsapp.text = listing.whatsappNumber;
+    _description.text = listing.description;
+    _category = listing.category;
+    _countryCode = listing.countryCode;
+    final country = marketCountryByCode(_countryCode);
+    _city = country.cities.contains(listing.city)
+        ? listing.city
+        : country.cities.first;
+    _currency = country.currencyCode;
+    _condition = listing.condition;
+    _imageUrl = listing.imageUrl;
+    _existingImageUrls.addAll(
+      listing.imageUrls.isEmpty
+          ? (listing.imageUrl.isEmpty ? <String>[] : [listing.imageUrl])
+          : listing.imageUrls,
+    );
+  }
 
   @override
   void dispose() {
@@ -54,18 +86,58 @@ class _AddListingScreenState extends State<AddListingScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('إضافة إعلان'),
+        title: Text(widget.listing == null ? 'إضافة إعلان' : 'تعديل الإعلان'),
       ),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            if (_existingImageUrls.isNotEmpty)
+              SizedBox(
+                height: 110,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _existingImageUrls.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) => Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: _buildExistingImage(_existingImageUrls[index]),
+                      ),
+                      Positioned(
+                        top: 2,
+                        right: 2,
+                        child: IconButton(
+                          tooltip: 'حذف الصورة',
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.black54,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: () => setState(() {
+                            _existingImageUrls.removeAt(index);
+                            _imageUrl = _existingImageUrls.isEmpty
+                                ? (_pickedImages.isEmpty
+                                    ? ''
+                                    : _pickedImages.first.path)
+                                : _existingImageUrls.first;
+                          }),
+                          icon: const Icon(Icons.close, size: 18),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            const SizedBox(height: 8),
             InkWell(
               onTap: _isPickingImage
                   ? null
                   : () async {
-                      if (_pickedImages.length >= 6) {
+                      final remaining =
+                          6 - _existingImageUrls.length - _pickedImages.length;
+                      if (remaining <= 0) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text('الحد الأقصى 6 صور للإعلان'),
@@ -82,7 +154,7 @@ class _AddListingScreenState extends State<AddListingScreen> {
                         );
                         if (!mounted) return;
                         final available =
-                            files.take(6 - _pickedImages.length).toList();
+                            files.take(remaining).toList();
                         final bytes = <Uint8List>[];
                         for (final file in available) {
                           bytes.add(await file.readAsBytes());
@@ -106,6 +178,54 @@ class _AddListingScreenState extends State<AddListingScreen> {
                       } finally {
                         if (mounted) {
                           setState(() => _isPickingImage = false);
+                        }
+
+                        Widget _buildExistingImage(String source) {
+                          const errorWidget = SizedBox(
+                            width: 110,
+                            height: 110,
+                            child: Icon(Icons.broken_image_outlined),
+                          );
+                          final image = source.startsWith('http')
+                              ? Image.network(
+                                  source,
+                                  width: 110,
+                                  height: 110,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => errorWidget,
+                                )
+                              : source.startsWith('data:image') && source.contains(',')
+                                  ? Image.memory(
+                                      base64Decode(source.substring(source.indexOf(',') + 1)),
+                                      width: 110,
+                                      height: 110,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => errorWidget,
+                                    )
+                                  : source.startsWith('assets/')
+                                      ? Image.asset(
+                                          source,
+                                          width: 110,
+                                          height: 110,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => errorWidget,
+                                        )
+                                      : kIsWeb
+                                          ? Image.network(
+                                              source,
+                                              width: 110,
+                                              height: 110,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, __, ___) => errorWidget,
+                                            )
+                                          : Image.file(
+                                              File(source),
+                                              width: 110,
+                                              height: 110,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, __, ___) => errorWidget,
+                                            );
+                          return image;
                         }
                       }
                     },
@@ -238,31 +358,28 @@ class _AddListingScreenState extends State<AddListingScreen> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
+              value: _countryCode,
+              decoration: const InputDecoration(labelText: 'الدولة'),
+              items: [
+                for (final country in marketCountries)
+                  DropdownMenuItem(
+                    value: country.code,
+                    child: Text(country.name),
+                  ),
+              ],
+              onChanged: (value) => setState(() {
+                _countryCode = value ?? _countryCode;
+                final country = marketCountryByCode(_countryCode);
+                _currency = country.currencyCode;
+                _city = country.cities.first;
+              }),
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
               value: _city,
-              decoration: const InputDecoration(labelText: 'المحافظة'),
-              items: const [
-                'صنعاء',
-                'عدن',
-                'تعز',
-                'حضرموت',
-                'إب',
-                'الحديدة',
-                'مأرب',
-                'ذمار',
-                'لحج',
-                'أبين',
-                'شبوة',
-                'صعدة',
-                'عمران',
-                'البيضاء',
-                'الجوف',
-                'المحويت',
-                'ريمة',
-                'الضالع',
-                'حجة',
-                'المهرة',
-                'سقطرى',
-              ]
+              decoration: const InputDecoration(labelText: 'المدينة / المحافظة'),
+              items: marketCountryByCode(_countryCode)
+                  .cities
                   .map((city) =>
                       DropdownMenuItem(value: city, child: Text(city)))
                   .toList(),
@@ -272,14 +389,15 @@ class _AddListingScreenState extends State<AddListingScreen> {
             DropdownButtonFormField<String>(
               value: _currency,
               decoration: const InputDecoration(labelText: 'العملة'),
-              items: const [
-                DropdownMenuItem(value: 'YER', child: Text('ريال يمني (YER)')),
-                DropdownMenuItem(value: 'SAR', child: Text('ريال سعودي (SAR)')),
+              items: [
                 DropdownMenuItem(
-                    value: 'USD', child: Text('دولار أمريكي (USD)')),
+                  value: marketCountryByCode(_countryCode).currencyCode,
+                  child: Text(
+                    '${marketCountryByCode(_countryCode).currencyLabel} (${marketCountryByCode(_countryCode).currencyCode})',
+                  ),
+                ),
               ],
-              onChanged: (value) =>
-                  setState(() => _currency = value ?? _currency),
+              onChanged: null,
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
@@ -300,7 +418,6 @@ class _AddListingScreenState extends State<AddListingScreen> {
                 labelText: 'السعر',
                 suffixText: switch (_currency) {
                   'SAR' => 'ر.س',
-                  'USD' => r'$',
                   _ => 'ر.ي',
                 },
               ),
@@ -334,17 +451,30 @@ class _AddListingScreenState extends State<AddListingScreen> {
                 prefixIcon: Icon(Icons.call_outlined),
               ),
               validator: (value) =>
-                  (value?.trim().isEmpty ?? true) ? 'أدخل رقم الهاتف' : null,
+                  marketCountryByCode(_countryCode).isValidPhone(
+                    value?.trim() ?? '',
+                  )
+                      ? null
+                      : 'أدخل رقمًا يبدأ بـ ${marketCountryByCode(_countryCode).phoneCode}',
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _whatsapp,
               keyboardType: TextInputType.phone,
               maxLength: 20,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'رقم واتساب (اختياري)',
-                prefixIcon: Icon(Icons.chat_outlined),
+                prefixIcon: const Icon(Icons.chat_outlined),
+                helperText:
+                    'يبدأ بـ ${marketCountryByCode(_countryCode).phoneCode}',
               ),
+              validator: (value) {
+                final number = value?.trim() ?? '';
+                if (number.isEmpty) return null;
+                return marketCountryByCode(_countryCode).isValidPhone(number)
+                    ? null
+                    : 'أدخل رقمًا يبدأ بـ ${marketCountryByCode(_countryCode).phoneCode}';
+              },
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -379,7 +509,9 @@ class _AddListingScreenState extends State<AddListingScreen> {
                         return;
                       }
 
-                      if (_imageUrl.isEmpty) {
+                      if (_imageUrl.isEmpty &&
+                          _existingImageUrls.isEmpty &&
+                          _pickedImages.isEmpty) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text('أضف صورة للإعلان قبل الإرسال'),
@@ -407,15 +539,23 @@ class _AddListingScreenState extends State<AddListingScreen> {
                           }
                         }
 
-                        final imageUrl =
-                            imageUrls.isEmpty ? _imageUrl : imageUrls.first;
+                        final allImageUrls = [
+                          ..._existingImageUrls,
+                          ...imageUrls,
+                        ];
+                        final primaryImage = allImageUrls.isEmpty
+                            ? _imageUrl
+                            : allImageUrls.first;
+                        final originalListing = widget.listing;
                         final listing = ListingModel(
-                          id: 'listing-${DateTime.now().microsecondsSinceEpoch}',
+                          id: originalListing?.id ??
+                              'listing-${DateTime.now().microsecondsSinceEpoch}',
                           title: _title.text.trim(),
                           category: _category,
                           location: _location.text.trim().isEmpty
                               ? _city
                               : _location.text.trim(),
+                          countryCode: _countryCode,
                           city: _city,
                           price: int.parse(_price.text),
                           currency: _currency,
@@ -425,10 +565,17 @@ class _AddListingScreenState extends State<AddListingScreen> {
                               ? _phone.text.trim()
                               : _whatsapp.text.trim(),
                           description: _description.text.trim(),
-                          imageUrl: imageUrl,
-                          imageUrls: imageUrls,
+                          imageUrl: primaryImage,
+                          imageUrls: allImageUrls,
+                          isFeatured: originalListing?.isFeatured ?? false,
+                          createdBy: originalListing?.createdBy,
+                          status: originalListing?.status ?? 'pending',
                         );
-                        await marketplace.addListing(listing);
+                        if (originalListing == null) {
+                          await marketplace.addListing(listing);
+                        } else {
+                          await marketplace.updateListing(listing);
+                        }
                       } catch (error) {
                         debugPrint('Creating listing failed: $error');
                         if (!mounted) return;
@@ -442,9 +589,20 @@ class _AddListingScreenState extends State<AddListingScreen> {
                       }
                       if (!mounted) return;
                       Navigator.pop(context);
-                      AppFeedback.success(context, 'تم إرسال إعلانك للمراجعة');
+                      AppFeedback.success(
+                        context,
+                        widget.listing == null
+                            ? 'تم إرسال إعلانك للمراجعة'
+                            : 'تم تحديث الإعلان وإرساله للمراجعة',
+                      );
                     },
-              child: Text(_isSubmitting ? 'جارٍ الإرسال...' : 'إرسال للمراجعة'),
+              child: Text(
+                _isSubmitting
+                    ? 'جارٍ الحفظ...'
+                    : widget.listing == null
+                        ? 'إرسال للمراجعة'
+                        : 'حفظ التعديلات',
+              ),
             ),
           ],
         ),
