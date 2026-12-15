@@ -63,11 +63,11 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     }
     final categories = [
-      ('سيارات', Icons.directions_car_filled_outlined),
-      ('عقارات', Icons.home_work_outlined),
-      ('هواتف', Icons.phone_android_outlined),
-      ('اثاث', Icons.weekend_outlined),
-      ('الكترونيات', Icons.devices_outlined),
+      (listingCategories[0], Icons.directions_car_filled_outlined),
+      (listingCategories[1], Icons.home_work_outlined),
+      (listingCategories[3], Icons.phone_android_outlined),
+      (listingCategories[5], Icons.weekend_outlined),
+      (listingCategories[2], Icons.devices_outlined),
     ];
 
     return Scaffold(

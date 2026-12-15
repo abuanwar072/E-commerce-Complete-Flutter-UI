@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
+import '../../constants.dart';
 import '../../models/listing_model.dart';
 import '../../route/route_constants.dart';
 import '../../services/app_feedback.dart';
@@ -54,9 +55,6 @@ class _AddListingScreenState extends State<AddListingScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('إضافة إعلان'),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
-        elevation: 0,
       ),
       body: Form(
         key: _formKey,
@@ -231,19 +229,7 @@ class _AddListingScreenState extends State<AddListingScreen> {
             DropdownButtonFormField<String>(
               value: _category,
               decoration: const InputDecoration(labelText: 'القسم'),
-              items: const [
-                'السيارات',
-                'العقارات',
-                'الإلكترونيات',
-                'هواتف',
-                'أجهزة كمبيوتر',
-                'الأثاث والديكور',
-                'الموضة والجمال',
-                'الحيوانات',
-                'الوظائف',
-                'الخدمات',
-                'ساعات',
-              ]
+              items: listingCategories
                   .map((category) =>
                       DropdownMenuItem(value: category, child: Text(category)))
                   .toList(),

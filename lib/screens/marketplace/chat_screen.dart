@@ -203,9 +203,6 @@ class _ChatScreenState extends State<ChatScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
-        elevation: 1,
       ),
       body: _usesSupabase && user == null
           ? _buildSignInPrompt()
@@ -470,6 +467,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (messages.isEmpty) {
       return const Center(child: Text('ابدأ المحادثة بإرسال رسالة.'));
     }
+    final colorScheme = Theme.of(context).colorScheme;
     return ListView.builder(
       reverse: true,
       padding: const EdgeInsets.all(16),
@@ -488,7 +486,7 @@ class _ChatScreenState extends State<ChatScreen> {
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
             decoration: BoxDecoration(
-              color: mine ? primaryColor : const Color(0xFFF1F2F6),
+              color: mine ? primaryColor : colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.only(
                 topLeft: const Radius.circular(16),
                 topRight: const Radius.circular(16),
@@ -506,7 +504,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   bodyOf(message),
                   textAlign: TextAlign.start,
                   style: TextStyle(
-                    color: mine ? Colors.white : Colors.black87,
+                    color: mine ? Colors.white : colorScheme.onSurface,
                     height: 1.45,
                   ),
                 ),
@@ -515,7 +513,9 @@ class _ChatScreenState extends State<ChatScreen> {
                   Text(
                     timeLabel,
                     style: TextStyle(
-                      color: mine ? const Color(0xCCFFFFFF) : Colors.black45,
+                      color: mine
+                          ? const Color(0xCCFFFFFF)
+                          : colorScheme.onSurfaceVariant,
                       fontSize: 10,
                     ),
                   ),

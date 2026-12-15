@@ -19,6 +19,19 @@ const arabicFontFamily = "Noto Sans Arabic";
 const Color primaryColor = Color(0xFF0F2942);
 const Color accentColor = Color(0xFFF59E0B);
 const Color appBackgroundColor = Color(0xFFF8FAFC);
+const List<String> listingCategories = [
+  'السيارات',
+  'العقارات',
+  'الإلكترونيات',
+  'هواتف',
+  'أجهزة كمبيوتر',
+  'الأثاث والديكور',
+  'الموضة والجمال',
+  'الحيوانات',
+  'الوظائف',
+  'الخدمات',
+  'ساعات',
+];
 
 const MaterialColor primaryMaterialColor =
     MaterialColor(0xFF0F2942, <int, Color>{

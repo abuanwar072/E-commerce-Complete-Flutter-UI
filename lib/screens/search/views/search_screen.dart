@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shop/components/network_image_with_loader.dart';
+import 'package:shop/constants.dart';
 import 'package:shop/models/listing_model.dart';
 import 'package:shop/route/route_constants.dart';
 import 'package:shop/services/marketplace_state.dart';
@@ -39,6 +40,25 @@ class _SearchScreenState extends State<SearchScreen> {
       .replaceAll('آ', 'ا')
       .replaceAll('ة', 'ه');
 
+  String _normalizeCategory(String value) {
+    final normalized = _normalize(value);
+    if (normalized.contains('سيارات')) return 'سيارات';
+    if (normalized.contains('عقارات')) return 'عقارات';
+    if (normalized.contains('الكترونيات')) return 'الكترونيات';
+    if (normalized.contains('اثاث')) return 'اثاث';
+    return normalized.startsWith('ال') ? normalized.substring(2) : normalized;
+  }
+
+  bool _matchesCategory(String selected, String listingCategory) {
+    final selectedCategory = _normalizeCategory(selected);
+    final listing = _normalizeCategory(listingCategory);
+    if (listing == selectedCategory || listing.contains(selectedCategory)) {
+      return true;
+    }
+    return selectedCategory == 'الكترونيات' &&
+        (listing == 'هواتف' || listing == 'اجهزه كمبيوتر');
+  }
+
   @override
   void initState() {
     super.initState();
@@ -56,8 +76,8 @@ class _SearchScreenState extends State<SearchScreen> {
           _normalize(listing.city).contains(normalizedQuery) ||
           _normalize(listing.location).contains(normalizedQuery) ||
           _normalize(listing.description).contains(normalizedQuery);
-      final matchesCategory =
-          _category == 'الكل' || listing.category == _category;
+      final matchesCategory = _category == 'الكل' ||
+          _matchesCategory(_category, listing.category);
       final matchesLocation = _location == 'الكل' || listing.city == _location;
       final matchesCondition =
           _condition == 'الكل' || listing.condition == _condition;
@@ -90,9 +110,6 @@ class _SearchScreenState extends State<SearchScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('البحث والفلاتر'),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
-        elevation: 0,
       ),
       body: Column(
         children: [
@@ -112,23 +129,7 @@ class _SearchScreenState extends State<SearchScreen> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
-                for (final category in [
-                  'الكل',
-                  'السيارات',
-                  'العقارات',
-                  'الإلكترونيات',
-                  'هواتف',
-                  'الأثاث والديكور',
-                  'الموضة والجمال',
-                  'الحيوانات',
-                  'الوظائف',
-                  'الخدمات',
-                  'سيارات',
-                  'عقارات',
-                  'اثاث',
-                  'ساعات',
-                  'الكترونيات',
-                ])
+                for (final category in ['الكل', ...listingCategories])
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
                     child: ChoiceChip(
@@ -296,7 +297,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     itemBuilder: (context, index) {
                       final listing = displayedResults[index];
                       return ListTile(
-                        tileColor: Colors.white,
+                        tileColor: Theme.of(context).colorScheme.surface,
                         onTap: () {
                           Navigator.pushNamed(
                             context,
@@ -306,7 +307,9 @@ class _SearchScreenState extends State<SearchScreen> {
                         },
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
-                          side: const BorderSide(color: Color(0xFFE8E8E8)),
+                          side: BorderSide(
+                            color: Theme.of(context).colorScheme.outlineVariant,
+                          ),
                         ),
                         leading: NetworkImageWithLoader(
                           listing.imageUrl,
