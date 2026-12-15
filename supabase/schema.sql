@@ -649,6 +649,14 @@ create policy "Users delete their listing images"
     and (select public.is_active_user())
   );
 
+drop policy if exists "Staff delete listing images" on storage.objects;
+create policy "Staff delete listing images"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'listing-images'
+    and (select public.has_staff_role())
+  );
+
 create table if not exists public.service_catalog (
   id text primary key,
   title text not null,

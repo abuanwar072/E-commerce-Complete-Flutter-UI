@@ -442,7 +442,7 @@ class _ListingsTabState extends State<_ListingsTab> {
   }) async {
     if (SupabaseService.isConfigured) {
       if (delete) {
-        await SupabaseService.deleteListing(id);
+        await SupabaseService.deleteListingAsStaff(id);
       } else if (isFeatured != null) {
         await SupabaseService.setListingFeatured(id, isFeatured);
       } else {

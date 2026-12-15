@@ -116,10 +116,6 @@ class SupabaseService {
     return response.user != null && response.session != null;
   }
 
-  static Future<void> sendPasswordResetEmail(String email) async {
-    await client.auth.resetPasswordForEmail(email.trim());
-  }
-
   static Future<bool> get hasStaffAccess async {
     final user = currentUser;
     if (user == null) return false;
@@ -551,20 +547,7 @@ class SupabaseService {
         .eq('id', id)
         .eq('created_by', user.id)
         .maybeSingle();
-    final imageUrls = <String>[
-      if (listing?['image_url'] is String &&
-          (listing!['image_url'] as String).isNotEmpty)
-        listing['image_url'] as String,
-      if (listing?['image_urls'] is List)
-        for (final value in listing!['image_urls'] as List) value.toString(),
-    ].toSet().toList();
-    final marker = '/storage/v1/object/public/listing-images/';
-    final objectPaths = <String>[
-      for (final imageUrl in imageUrls)
-        if (imageUrl.isNotEmpty && imageUrl.contains(marker))
-          Uri.decodeFull(
-              imageUrl.substring(imageUrl.indexOf(marker) + marker.length)),
-    ];
+    final objectPaths = _listingImageObjectPaths(listing);
     if (objectPaths.isNotEmpty) {
       await client.storage.from('listing-images').remove(objectPaths);
     }
@@ -573,6 +556,43 @@ class SupabaseService {
         .delete()
         .eq('id', id)
         .eq('created_by', user.id);
+  }
+
+  static Future<void> deleteListingAsStaff(String id) async {
+    if (currentUser == null || !await hasStaffAccess) {
+      throw StateError('Staff access is required to delete this listing.');
+    }
+    final listing = await client
+        .from('listings')
+        .select('image_url,image_urls')
+        .eq('id', id)
+        .maybeSingle();
+    if (listing == null) throw StateError('Listing not found.');
+    final objectPaths = _listingImageObjectPaths(listing);
+    if (objectPaths.isNotEmpty) {
+      await client.storage.from('listing-images').remove(objectPaths);
+    }
+    await client.from('listings').delete().eq('id', id);
+  }
+
+  static List<String> _listingImageObjectPaths(
+    Map<String, dynamic>? listing,
+  ) {
+    final imageUrls = <String>[
+      if (listing?['image_url'] is String &&
+          (listing!['image_url'] as String).isNotEmpty)
+        listing['image_url'] as String,
+      if (listing?['image_urls'] is List)
+        for (final value in listing!['image_urls'] as List) value.toString(),
+    ].toSet();
+    const marker = '/storage/v1/object/public/listing-images/';
+    return [
+      for (final imageUrl in imageUrls)
+        if (imageUrl.isNotEmpty && imageUrl.contains(marker))
+          Uri.decodeFull(
+            imageUrl.substring(imageUrl.indexOf(marker) + marker.length),
+          ),
+    ];
   }
 
   static Future<List<Map<String, Object?>>> loadProfiles() async {
