@@ -64,10 +64,62 @@ class CartScreen extends StatelessWidget {
                           title: Text(listing.title),
                           subtitle: Text(
                               '${listing.price * quantity} ر.س × $quantity'),
-                          trailing: IconButton(
-                            onPressed: () => state.removeFromCart(listing.id),
-                            icon: const Icon(Icons.delete_outline,
-                                color: Colors.red),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'إنقاص الكمية',
+                                onPressed: quantity <= 1
+                                    ? null
+                                    : () async {
+                                        await state.setCartQuantity(
+                                          listing.id,
+                                          quantity - 1,
+                                        );
+                                      },
+                                icon: const Icon(Icons.remove_circle_outline),
+                              ),
+                              Text(
+                                '$quantity',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 16,
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'زيادة الكمية',
+                                onPressed: quantity >= 99
+                                    ? null
+                                    : () async {
+                                        await state.setCartQuantity(
+                                          listing.id,
+                                          quantity + 1,
+                                        );
+                                      },
+                                icon: const Icon(Icons.add_circle_outline),
+                              ),
+                              IconButton(
+                                tooltip: 'حذف الإعلان',
+                                onPressed: () async {
+                                  try {
+                                    await state.removeFromCart(listing.id);
+                                  } catch (error) {
+                                    if (!context.mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'تعذر حذف الإعلان من السلة. حاول مجددًا.',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                },
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  color: Colors.red,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       );

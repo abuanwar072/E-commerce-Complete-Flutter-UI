@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart';
+import 'dart:convert';
+
 import 'package:flutter/widgets.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -13,77 +14,34 @@ class MarketplaceState extends ChangeNotifier {
 
   bool isLoading = true;
   String? loadError;
+  int _loadGeneration = 0;
 
-  final List<ListingModel> listings = [
-    ListingModel(
-      id: 'listing-1',
-      title: 'آيفون 15 برو 256 جيجا',
-      category: 'هواتف',
-      location: 'رياض',
-      price: 4200,
-      imageUrl: 'https://images.unsplash.com/photo-1695048133142-1a20484d2569',
-      description: 'هاتف بحالة ممتازة مع كرتون الشاحن والعلبة الأصلية.',
-      isFeatured: true,
-    ),
-    ListingModel(
-      id: 'listing-2',
-      title: 'سيارة تويوتا كورولا 2022',
-      category: 'سيارات',
-      location: 'جدة',
-      price: 68000,
-      imageUrl: 'https://images.unsplash.com/photo-1623869675786-d5d3d9c5c4e1',
-      description:
-          'سيارة نظيفة بالكامل، صيانة دورية وأولوية للاستخدام العائلي.',
-      isFeatured: true,
-    ),
-    ListingModel(
-      id: 'listing-3',
-      title: 'شقة فاخرة للإيجار',
-      category: 'عقارات',
-      location: 'الدمام',
-      price: 35000,
-      imageUrl: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267',
-      description: 'شقة مؤثثة بالكامل بموقع مميز وقريبة من الخدمات.',
-    ),
-    ListingModel(
-      id: 'listing-4',
-      title: 'كرسي مكتبي مريح',
-      category: 'اثاث',
-      location: 'الرياض',
-      price: 450,
-      imageUrl: 'https://images.unsplash.com/photo-1505797149-43b0069ec26b',
-      description: 'كرسي مكتب شبكي بحالة جيدة مع ضمان لمدة شهر.',
-    ),
-    ListingModel(
-      id: 'listing-5',
-      title: 'ساعة أبل ووتش سيريس 9',
-      category: 'ساعات',
-      location: 'مكة',
-      price: 1600,
-      imageUrl: 'https://images.unsplash.com/photo-1434493789847-2f02dc6ca35d',
-      description: 'ساعة بحالة شبه جديدة مع علبة وسلك الشحن.',
-    ),
-  ];
+  final List<ListingModel> listings = [];
 
   final Set<String> favoriteIds = {};
   final Map<String, int> cart = {};
   final List<ListingModel> myListings = [];
 
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
     try {
       if (SupabaseService.isConfigured) {
+        final cloudListings = await SupabaseService.loadListings();
+        final cloudMyListings = await SupabaseService.loadMyListings();
+        final db = await LocalDatabase.instance.database;
+        await _loadUserPreferences(db);
+        if (generation != _loadGeneration) return;
         listings.clear();
         myListings.clear();
-        listings..addAll(await SupabaseService.loadListings());
-        myListings..addAll(await SupabaseService.loadMyListings());
-        final db = await LocalDatabase.instance.database;
-        await _loadLocalPreferences(db);
+        listings.addAll(cloudListings);
+        myListings.addAll(cloudMyListings);
         loadError = null;
         return;
       }
 
       final db = await LocalDatabase.instance.database;
       final rows = await db.query('listings', orderBy: 'isFeatured DESC');
+      if (generation != _loadGeneration) return;
 
       if (rows.isEmpty) {
         await _seedDatabase(db);
@@ -101,8 +59,10 @@ class MarketplaceState extends ChangeNotifier {
         ..addAll(await _readListings(db, mineOnly: true));
 
       await _loadLocalPreferences(db);
+      if (generation != _loadGeneration) return;
       loadError = null;
     } catch (error) {
+      if (generation != _loadGeneration) return;
       if (SupabaseService.isConfigured) {
         listings.clear();
         myListings.clear();
@@ -112,9 +72,50 @@ class MarketplaceState extends ChangeNotifier {
       }
       debugPrint('Marketplace data load failed: $error');
     } finally {
-      isLoading = false;
-      notifyListeners();
+      if (generation == _loadGeneration) {
+        isLoading = false;
+        notifyListeners();
+      }
     }
+  }
+
+  Future<void> _loadUserPreferences(DatabaseExecutor db) async {
+    final user = SupabaseService.currentUser;
+    if (user == null) {
+      if (SupabaseService.isConfigured) {
+        favoriteIds.clear();
+        cart.clear();
+      } else {
+        await _loadLocalPreferences(db);
+      }
+      return;
+    }
+
+    final localFavorites = (await db.query('favorites'))
+        .map((row) => row['listingId'] as String)
+        .toSet();
+    final localCartRows = await db.query('cart');
+    final localCart = {
+      for (final row in localCartRows)
+        row['listingId'] as String: row['quantity'] as int,
+    };
+
+    await SupabaseService.mergeLocalPreferences(
+      favoriteIds: localFavorites,
+      cart: localCart,
+    );
+    final remoteFavorites = await SupabaseService.loadFavorites();
+    final remoteCart = await SupabaseService.loadCart();
+    if (SupabaseService.currentUser?.id != user.id) return;
+
+    favoriteIds
+      ..clear()
+      ..addAll(remoteFavorites);
+    cart
+      ..clear()
+      ..addAll(remoteCart);
+    await db.delete('favorites');
+    await db.delete('cart');
   }
 
   Future<void> _loadLocalPreferences(DatabaseExecutor db) async {
@@ -132,8 +133,58 @@ class MarketplaceState extends ChangeNotifier {
   }
 
   Future<void> _seedDatabase(Database db) async {
+    final demoListings = [
+      ListingModel(
+        id: 'demo-phone',
+        title: 'آيفون بحالة ممتازة',
+        category: 'هواتف',
+        location: 'الرياض',
+        price: 3200,
+        imageUrl: 'assets/screens/Product detail.png',
+        description: 'جهاز مختبر ونظيف مع علبة الشاحن، الاستخدام خفيف.',
+        isFeatured: true,
+      ),
+      ListingModel(
+        id: 'demo-car',
+        title: 'تويوتا موديل حديث',
+        category: 'السيارات',
+        location: 'جدة',
+        price: 98000,
+        imageUrl: 'assets/screens/Cart_2.png',
+        description: 'سيارة بحالة جيدة، صيانة دورية وكل الأوراق مكتملة.',
+        isFeatured: true,
+      ),
+      ListingModel(
+        id: 'demo-apartment',
+        title: 'شقة مؤثثة للإيجار',
+        category: 'العقارات',
+        location: 'الدمام',
+        price: 28000,
+        imageUrl: 'assets/screens/Addresses.png',
+        description: 'شقة واسعة قرب الخدمات، عقد سنوي ودعم من البائع.',
+      ),
+      ListingModel(
+        id: 'demo-laptop',
+        title: 'لابتوب للعمل والدراسة',
+        category: 'الإلكترونيات',
+        location: 'مكة',
+        price: 2700,
+        imageUrl: 'assets/screens/SEARCH_1.png',
+        description: 'أداء قوي للاستخدام اليومي مع ضمان وملحقات أصلية.',
+      ),
+      ListingModel(
+        id: 'demo-sofa',
+        title: 'طقم جلسة جديد',
+        category: 'اثاث',
+        location: 'الرياض',
+        price: 1850,
+        imageUrl: 'assets/screens/Cart_1.png',
+        description: 'جلسة نظيفة وفاخرة، قابل للتفاوض عند المعاينة.',
+      ),
+    ];
+
     await db.transaction((txn) async {
-      for (final listing in listings) {
+      for (final listing in demoListings) {
         await txn.insert('listings', _listingRow(listing, isMine: false));
       }
     });
@@ -156,24 +207,55 @@ class MarketplaceState extends ChangeNotifier {
         'title': listing.title,
         'category': listing.category,
         'location': listing.location,
+        'city': listing.city.isEmpty ? listing.location : listing.city,
         'price': listing.price,
+        'currency': listing.currency,
+        'condition': listing.condition,
+        'phoneNumber': listing.phoneNumber,
+        'whatsappNumber': listing.whatsappNumber,
         'imageUrl': listing.imageUrl,
+        'imageUrls': jsonEncode(
+          listing.imageUrls.isEmpty
+              ? (listing.imageUrl.isEmpty ? <String>[] : [listing.imageUrl])
+              : listing.imageUrls,
+        ),
         'description': listing.description,
         'isFeatured': listing.isFeatured ? 1 : 0,
         'isMine': isMine ? 1 : 0,
         'status': status,
       };
 
-  ListingModel _listingFromRow(Map<String, Object?> row) => ListingModel(
-        id: row['id'] as String,
-        title: row['title'] as String,
-        category: row['category'] as String,
-        location: row['location'] as String,
-        price: row['price'] as int,
-        imageUrl: row['imageUrl'] as String,
-        description: row['description'] as String,
-        isFeatured: row['isFeatured'] == 1,
-      );
+  ListingModel _listingFromRow(Map<String, Object?> row) {
+    final rawUrls = row['imageUrls'];
+    final imageUrls = rawUrls is String
+        ? (jsonDecode(rawUrls) as List<dynamic>)
+            .map((value) => value.toString())
+            .where((value) => value.isNotEmpty)
+            .toList()
+        : <String>[];
+    final primaryImage = row['imageUrl'] as String;
+    if (imageUrls.isEmpty && primaryImage.isNotEmpty) {
+      imageUrls.add(primaryImage);
+    }
+    return ListingModel(
+      id: row['id'] as String,
+      title: row['title'] as String,
+      category: row['category'] as String,
+      location: row['location'] as String,
+      city: (row['city'] as String? ?? '').isEmpty
+          ? row['location'] as String? ?? ''
+          : row['city'] as String,
+      price: row['price'] as int,
+      currency: row['currency'] as String? ?? 'YER',
+      condition: row['condition'] as String? ?? 'used',
+      phoneNumber: row['phoneNumber'] as String? ?? '',
+      whatsappNumber: row['whatsappNumber'] as String? ?? '',
+      imageUrl: primaryImage,
+      imageUrls: imageUrls,
+      description: row['description'] as String,
+      isFeatured: row['isFeatured'] == 1,
+    );
+  }
 
   List<ListingModel> get favorites {
     final result = <ListingModel>[];
@@ -203,19 +285,25 @@ class MarketplaceState extends ChangeNotifier {
         },
       );
 
-  void toggleFavorite(String id) {
-    if (favoriteIds.contains(id)) {
-      favoriteIds.remove(id);
+  Future<void> toggleFavorite(String id) async {
+    final shouldFavorite = !favoriteIds.contains(id);
+    if (SupabaseService.isConfigured) {
+      await SupabaseService.setFavorite(id, shouldFavorite);
     } else {
-      favoriteIds.add(id);
+      await _persistFavorite(id, shouldFavorite);
     }
-    _persistFavorite(id);
+
+    if (shouldFavorite) {
+      favoriteIds.add(id);
+    } else {
+      favoriteIds.remove(id);
+    }
     notifyListeners();
   }
 
-  Future<void> _persistFavorite(String id) async {
+  Future<void> _persistFavorite(String id, bool isFavorite) async {
     final db = await LocalDatabase.instance.database;
-    if (favoriteIds.contains(id)) {
+    if (isFavorite) {
       await db.insert('favorites', {'listingId': id},
           conflictAlgorithm: ConflictAlgorithm.replace);
     } else {
@@ -223,23 +311,43 @@ class MarketplaceState extends ChangeNotifier {
     }
   }
 
-  void addToCart(ListingModel listing) {
-    cart.update(listing.id, (quantity) => quantity + 1, ifAbsent: () => 1);
-    _persistCartItem(listing.id);
+  Future<void> addToCart(ListingModel listing) async {
+    final quantity = (cart[listing.id] ?? 0) + 1;
+    if (SupabaseService.isConfigured && SupabaseService.currentUser != null) {
+      await SupabaseService.setCartItem(listing.id, quantity);
+    } else {
+      await _persistCartItem(listing.id, quantity);
+    }
+    cart[listing.id] = quantity;
     notifyListeners();
   }
 
-  void removeFromCart(String id) {
+  Future<void> removeFromCart(String id) async {
+    if (SupabaseService.isConfigured && SupabaseService.currentUser != null) {
+      await SupabaseService.removeCartItem(id);
+    } else {
+      await _persistRemoveCartItem(id);
+    }
     cart.remove(id);
-    _persistRemoveCartItem(id);
     notifyListeners();
   }
 
-  Future<void> _persistCartItem(String id) async {
+  Future<void> setCartQuantity(String id, int quantity) async {
+    if (quantity < 1 || quantity > 99) return;
+    if (SupabaseService.isConfigured && SupabaseService.currentUser != null) {
+      await SupabaseService.setCartItem(id, quantity);
+    } else {
+      await _persistCartItem(id, quantity);
+    }
+    cart[id] = quantity;
+    notifyListeners();
+  }
+
+  Future<void> _persistCartItem(String id, int quantity) async {
     final db = await LocalDatabase.instance.database;
     await db.insert(
       'cart',
-      {'listingId': id, 'quantity': cart[id]},
+      {'listingId': id, 'quantity': quantity},
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
@@ -259,6 +367,33 @@ class MarketplaceState extends ChangeNotifier {
     await _persistListing(listing);
     myListings.insert(0, listing);
     notifyListeners();
+  }
+
+  Future<void> updateListing(ListingModel listing) async {
+    if (SupabaseService.isConfigured) {
+      await SupabaseService.updateMyPendingListing(listing);
+    } else {
+      final db = await LocalDatabase.instance.database;
+      await db.update(
+        'listings',
+        _listingRow(listing, isMine: true, status: 'pending'),
+        where: 'id = ?',
+        whereArgs: [listing.id],
+      );
+    }
+    await refreshListings();
+  }
+
+  Future<void> deleteListing(String id) async {
+    if (SupabaseService.isConfigured) {
+      await SupabaseService.deleteListing(id);
+    } else {
+      final db = await LocalDatabase.instance.database;
+      await db.delete('listings', where: 'id = ?', whereArgs: [id]);
+      await db.delete('favorites', where: 'listingId = ?', whereArgs: [id]);
+      await db.delete('cart', where: 'listingId = ?', whereArgs: [id]);
+    }
+    await refreshListings();
   }
 
   Future<void> _persistListing(ListingModel listing) async {
@@ -302,6 +437,20 @@ class MarketplaceState extends ChangeNotifier {
     await _load();
   }
 
+  Future<void> refreshUserData() => _load();
+
+  Future<void> clearSignedInUserData() async {
+    myListings.clear();
+    if (SupabaseService.isConfigured) {
+      favoriteIds.clear();
+      cart.clear();
+    } else {
+      final db = await LocalDatabase.instance.database;
+      await _loadLocalPreferences(db);
+    }
+    notifyListeners();
+  }
+
   Future<void> placeOrder() async {
     if (cart.isEmpty) return;
     final items = [...listings, ...myListings]
@@ -309,12 +458,7 @@ class MarketplaceState extends ChangeNotifier {
         .toList();
     final titles = items.map((listing) => listing.title).join('، ');
     if (SupabaseService.isConfigured) {
-      await SupabaseService.createOrder(
-        title: titles.isEmpty ? 'طلب سوقك' : titles,
-        total: cartTotal,
-      );
-      final db = await LocalDatabase.instance.database;
-      await db.delete('cart');
+      await SupabaseService.createOrderFromCart();
       cart.clear();
       notifyListeners();
       return;

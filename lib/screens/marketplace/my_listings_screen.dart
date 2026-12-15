@@ -70,10 +70,50 @@ class MyListingsScreen extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     subtitle: Text(
-                      '${listing.category} · ${listing.location}\n${listing.price} ر.س',
+                      '${listing.category} · ${listing.city}\n${listing.formattedPrice}',
                       maxLines: 2,
                     ),
                     isThreeLine: true,
+                    trailing: PopupMenuButton<String>(
+                      onSelected: (action) async {
+                        if (action != 'delete') return;
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (_) => AlertDialog(
+                            title: const Text('حذف الإعلان؟'),
+                            content: const Text(
+                                'سيتم حذف الإعلان نهائيًا من حسابك.'),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(context, false),
+                                child: const Text('إلغاء'),
+                              ),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(context, true),
+                                child: const Text('حذف'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed != true) return;
+                        try {
+                          await state.deleteListing(listing.id);
+                        } catch (_) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('تعذر حذف الإعلان. حاول مجددًا.'),
+                            ),
+                          );
+                        }
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text('حذف الإعلان'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
           ],

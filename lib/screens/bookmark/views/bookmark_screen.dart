@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shop/components/network_image_with_loader.dart';
+import 'package:shop/constants.dart';
 import 'package:shop/services/marketplace_state.dart';
 
 class BookmarkScreen extends StatelessWidget {
@@ -52,8 +53,19 @@ class BookmarkScreen extends StatelessWidget {
                               top: 6,
                               child: IconButton.filled(
                                 visualDensity: VisualDensity.compact,
-                                onPressed: () =>
-                                    state.toggleFavorite(listing.id),
+                                onPressed: () async {
+                                  try {
+                                    await state.toggleFavorite(listing.id);
+                                  } catch (error) {
+                                    if (!context.mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                            'تعذر تحديث المفضلة. حاول مجددًا.'),
+                                      ),
+                                    );
+                                  }
+                                },
                                 icon: const Icon(Icons.favorite,
                                     color: Colors.red),
                               ),
@@ -67,9 +79,9 @@ class BookmarkScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${listing.price} ر.س',
+                              listing.formattedPrice,
                               style: const TextStyle(
-                                  color: Color(0xFF075E54),
+                                  color: primaryColor,
                                   fontWeight: FontWeight.w700),
                             ),
                             Text(

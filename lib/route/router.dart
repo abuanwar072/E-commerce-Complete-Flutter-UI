@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:shop/constants.dart';
 import 'package:shop/entry_point.dart';
+import 'package:shop/models/listing_model.dart';
 import 'package:shop/screens/marketplace/add_listing_screen.dart';
 import 'package:shop/screens/marketplace/chat_screen.dart';
 import 'package:shop/screens/admin/admin_dashboard_screen.dart';
+import 'package:shop/screens/marketplace/paid_services_screen.dart';
+import 'package:shop/screens/marketplace/listing_details_screen.dart';
+import 'package:shop/screens/onbording/views/splash_screen.dart';
 
 import 'screen_export.dart';
 
@@ -67,6 +72,18 @@ import 'screen_export.dart';
 
 Route<dynamic> generateRoute(RouteSettings settings) {
   switch (settings.name) {
+    case splashScreenRoute:
+      return MaterialPageRoute(
+        builder: (context) => const SplashScreen(),
+      );
+    case paidServicesScreenRoute:
+      return MaterialPageRoute(
+        builder: (context) => PaidServicesScreen(
+          listingId: settings.arguments is String
+              ? settings.arguments as String
+              : null,
+        ),
+      );
     case addListingScreenRoute:
       return MaterialPageRoute(
         builder: (context) => const AddListingScreen(),
@@ -77,7 +94,10 @@ Route<dynamic> generateRoute(RouteSettings settings) {
       );
     case chatScreenRoute:
       return MaterialPageRoute(
-        builder: (context) => const ChatScreen(),
+        builder: (context) {
+          final listing = settings.arguments;
+          return ChatScreen(listing: listing is ListingModel ? listing : null);
+        },
       );
     case adminDashboardScreenRoute:
       return MaterialPageRoute(
@@ -92,6 +112,15 @@ Route<dynamic> generateRoute(RouteSettings settings) {
     //     builder: (context) => const PreferredLanguageScreen(),
     //   );
     case logInScreenRoute:
+      if (settings.arguments is Map) {
+        final arguments = settings.arguments as Map;
+        return MaterialPageRoute(
+          builder: (context) => LoginScreen(
+            redirectRoute: arguments['redirectRoute'] as String?,
+            redirectArguments: arguments['redirectArguments'],
+          ),
+        );
+      }
       return MaterialPageRoute(
         builder: (context) => const LoginScreen(),
       );
@@ -106,6 +135,29 @@ Route<dynamic> generateRoute(RouteSettings settings) {
     case passwordRecoveryScreenRoute:
       return MaterialPageRoute(
         builder: (context) => const PasswordRecoveryScreen(),
+      );
+    case termsOfServicesScreenRoute:
+      return MaterialPageRoute(
+        builder: (context) => const _PolicyScreen(
+          title: 'الشروط وسياسة الخصوصية',
+          sections: [
+            _PolicySection(
+              title: 'الشروط',
+              body:
+                  'استخدم السوق للإعلانات المشروعة فقط، وتأكد من صحة معلومات الإعلان وصورته وألا ينتهك حقوق الآخرين.',
+            ),
+            _PolicySection(
+              title: 'الخصوصية',
+              body:
+                  'يتم استخدام بيانات الحساب ومعاملاتك لتشغيل التطبيق فقط. لا تتم مشاركة بيانات الدفع مع البائع ولا يجب إرسال كلمات المرور أو مفاتيح السر عبر المحادثات.',
+            ),
+            _PolicySection(
+              title: 'السلامة',
+              body:
+                  'حافظ على خصوصية بياناتك، التزم بالمعاينة الآمنة، وتحقق من المنتج قبل الدفع. الإعلانات تخضع للمراجعة وقد تُوقف عند مخالفة القواعد.',
+            ),
+          ],
+        ),
       );
     // case verificationMethodScreenRoute:
     //   return MaterialPageRoute(
@@ -150,7 +202,11 @@ Route<dynamic> generateRoute(RouteSettings settings) {
     case productDetailsScreenRoute:
       return MaterialPageRoute(
         builder: (context) {
-          bool isProductAvailable = settings.arguments as bool? ?? true;
+          final argument = settings.arguments;
+          if (argument is ListingModel) {
+            return ListingDetailsScreen(listing: argument);
+          }
+          bool isProductAvailable = argument as bool? ?? true;
           return ProductDetailsScreen(isProductAvailable: isProductAvailable);
         },
       );
@@ -192,7 +248,11 @@ Route<dynamic> generateRoute(RouteSettings settings) {
       );
     case searchScreenRoute:
       return MaterialPageRoute(
-        builder: (context) => const SearchScreen(),
+        builder: (context) => SearchScreen(
+          initialCategory: settings.arguments is String
+              ? settings.arguments as String
+              : 'الكل',
+        ),
       );
     // case searchHistoryScreenRoute:
     //   return MaterialPageRoute(
@@ -262,10 +322,6 @@ Route<dynamic> generateRoute(RouteSettings settings) {
     //   return MaterialPageRoute(
     //     builder: (context) => const AddNewAddressScreen(),
     //   );
-    case ordersScreenRoute:
-      return MaterialPageRoute(
-        builder: (context) => const OrdersScreen(),
-      );
     // case orderProcessingScreenRoute:
     //   return MaterialPageRoute(
     //     builder: (context) => const OrderProcessingScreen(),
@@ -290,6 +346,24 @@ Route<dynamic> generateRoute(RouteSettings settings) {
       return MaterialPageRoute(
         builder: (context) => const PreferencesScreen(),
       );
+    case selectLanguageScreenRoute:
+      return MaterialPageRoute(
+        builder: (context) => const _SimpleInfoScreen(
+          title: 'اللغة',
+          icon: Icons.language,
+          message:
+              'الواجهة الحالية العربية مع عرض RTL كامل. يتوفر تغيير اللغة للمزيد من اللغات في الإصدارات المستقبلية.',
+        ),
+      );
+    case getHelpScreenRoute:
+      return MaterialPageRoute(
+        builder: (context) => const _SimpleInfoScreen(
+          title: 'المساعدة والدعم',
+          icon: Icons.support_agent_outlined,
+          message:
+              'للدعم، استخدم المحادثة داخل الإعلان أو تواصل مع إدارة السوق عند وجود مشكلة في الحساب أو الإعلان.',
+        ),
+      );
     // case emptyPaymentScreenRoute:
     //   return MaterialPageRoute(
     //     builder: (context) => const EmptyPaymentScreen(),
@@ -301,10 +375,6 @@ Route<dynamic> generateRoute(RouteSettings settings) {
     case walletScreenRoute:
       return MaterialPageRoute(
         builder: (context) => const WalletScreen(),
-      );
-    case cartScreenRoute:
-      return MaterialPageRoute(
-        builder: (context) => const CartScreen(),
       );
     // case paymentMethodScreenRoute:
     //   return MaterialPageRoute(
@@ -323,5 +393,84 @@ Route<dynamic> generateRoute(RouteSettings settings) {
         // Make a screen for undefine
         builder: (context) => const OnBordingScreen(),
       );
+  }
+}
+
+class _SimpleInfoScreen extends StatelessWidget {
+  const _SimpleInfoScreen({
+    required this.title,
+    required this.icon,
+    required this.message,
+  });
+
+  final String title;
+  final IconData icon;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 56, color: primaryColor),
+              const SizedBox(height: 16),
+              Text(message, textAlign: TextAlign.center),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PolicySection {
+  const _PolicySection({required this.title, required this.body});
+
+  final String title;
+  final String body;
+}
+
+class _PolicyScreen extends StatelessWidget {
+  const _PolicyScreen({
+    required this.title,
+    required this.sections,
+  });
+
+  final String title;
+  final List<_PolicySection> sections;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          for (final section in sections)
+            Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      section.title,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(section.body),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }

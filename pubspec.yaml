@@ -3,13 +3,15 @@ description: سوقك - تطبيق السوق المفتوح العربي للإ
 
 publish_to: "none"
 
-version: 1.0.7+3
+version: 1.0.8+4
 
 environment:
-  sdk: ">=3.2.0 <4.0.0"
+  sdk: ">=3.4.0 <4.0.0"
 
 dependencies:
   flutter:
+    sdk: flutter
+  flutter_localizations:
     sdk: flutter
 
   cupertino_icons: ^1.0.2
@@ -26,6 +28,8 @@ dependencies:
   image_picker: ^1.1.2
   crypto: ^3.0.6
   supabase_flutter: ^2.14.2
+  google_mobile_ads: ^5.3.1
+  share_plus: ^10.1.4
 
 dev_dependencies:
   flutter_test:

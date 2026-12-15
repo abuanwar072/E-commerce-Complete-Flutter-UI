@@ -16,20 +16,22 @@ const arabicFontFamily = "Noto Sans Arabic";
 
 // On color 80, 60.... those means opacity
 
-const Color primaryColor = Color(0xFF0B5D5B);
+const Color primaryColor = Color(0xFF0F2942);
+const Color accentColor = Color(0xFFF59E0B);
+const Color appBackgroundColor = Color(0xFFF8FAFC);
 
 const MaterialColor primaryMaterialColor =
-    MaterialColor(0xFF075E54, <int, Color>{
-  50: Color(0xFFE8F3F1),
-  100: Color(0xFFC6E2DD),
-  200: Color(0xFFA1D0C7),
-  300: Color(0xFF78BCAF),
-  400: Color(0xFF4FAA9D),
-  500: Color(0xFF075E54),
-  600: Color(0xFF07564C),
-  700: Color(0xFF064C43),
-  800: Color(0xFF05423A),
-  900: Color(0xFF033129),
+    MaterialColor(0xFF0F2942, <int, Color>{
+  50: Color(0xFFEAF0F5),
+  100: Color(0xFFD1DEE9),
+  200: Color(0xFFA9C0D4),
+  300: Color(0xFF7F9FB9),
+  400: Color(0xFF557E9E),
+  500: Color(0xFF0F2942),
+  600: Color(0xFF0D243A),
+  700: Color(0xFF0B1F32),
+  800: Color(0xFF091A2A),
+  900: Color(0xFF06131F),
 });
 
 const Color blackColor = Color(0xFF16161E);

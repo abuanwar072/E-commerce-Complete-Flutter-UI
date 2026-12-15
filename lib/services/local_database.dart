@@ -18,7 +18,7 @@ class LocalDatabase {
     final path = join(await getDatabasesPath(), 'soqak.db');
     _database = await openDatabase(
       path,
-      version: 3,
+      version: 8,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE listings (
@@ -26,8 +26,14 @@ class LocalDatabase {
             title TEXT NOT NULL,
             category TEXT NOT NULL,
             location TEXT NOT NULL,
+            city TEXT NOT NULL DEFAULT '',
             price INTEGER NOT NULL,
+            currency TEXT NOT NULL DEFAULT 'YER',
+            condition TEXT NOT NULL DEFAULT 'used',
+            phoneNumber TEXT NOT NULL DEFAULT '',
+            whatsappNumber TEXT NOT NULL DEFAULT '',
             imageUrl TEXT NOT NULL,
+            imageUrls TEXT NOT NULL DEFAULT '[]',
             description TEXT NOT NULL,
             isFeatured INTEGER NOT NULL,
             isMine INTEGER NOT NULL DEFAULT 0,
@@ -49,6 +55,7 @@ class LocalDatabase {
           CREATE TABLE chats (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
+            listingId TEXT,
             text TEXT NOT NULL,
             sentByMe INTEGER NOT NULL,
             createdAt TEXT NOT NULL
@@ -63,14 +70,87 @@ class LocalDatabase {
             total INTEGER NOT NULL
           )
         ''');
+        await db.execute('''
+          CREATE TABLE addresses (
+            id TEXT PRIMARY KEY,
+            label TEXT NOT NULL,
+            recipient TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            details TEXT NOT NULL,
+            isDefault INTEGER NOT NULL DEFAULT 0,
+            createdAt TEXT NOT NULL
+          )
+        ''');
+        await db.execute('''
+          CREATE TABLE settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+          )
+        ''');
         await _createAdminTables(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 8) {
+          final columns = await db.rawQuery('PRAGMA table_info(listings)');
+          final names = columns.map((column) => column['name']).toSet();
+          for (final entry in const {
+            'city': "TEXT NOT NULL DEFAULT ''",
+            'currency': "TEXT NOT NULL DEFAULT 'YER'",
+            'condition': "TEXT NOT NULL DEFAULT 'used'",
+            'phoneNumber': "TEXT NOT NULL DEFAULT ''",
+            'whatsappNumber': "TEXT NOT NULL DEFAULT ''",
+          }.entries) {
+            if (!names.contains(entry.key)) {
+              await db.execute(
+                'ALTER TABLE listings ADD COLUMN ${entry.key} ${entry.value}',
+              );
+            }
+          }
+          await db
+              .execute("UPDATE listings SET city = location WHERE city = ''");
+        }
+        if (oldVersion < 7) {
+          final columns = await db.rawQuery('PRAGMA table_info(listings)');
+          final names = columns.map((column) => column['name']).toSet();
+          if (!names.contains('imageUrls')) {
+            await db.execute(
+              "ALTER TABLE listings ADD COLUMN imageUrls TEXT NOT NULL DEFAULT '[]'",
+            );
+          }
+        }
+        if (oldVersion < 6) {
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS settings (
+              key TEXT PRIMARY KEY,
+              value TEXT NOT NULL
+            )
+          ''');
+        }
+        if (oldVersion < 5) {
+          final columns = await db.rawQuery('PRAGMA table_info(chats)');
+          final names = columns.map((column) => column['name']).toSet();
+          if (!names.contains('listingId')) {
+            await db.execute('ALTER TABLE chats ADD COLUMN listingId TEXT');
+          }
+        }
         if (oldVersion < 2) {
           await db.execute(
               "ALTER TABLE listings ADD COLUMN status TEXT NOT NULL DEFAULT 'approved'");
         }
         await _createAdminTables(db);
+        if (oldVersion < 4) {
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS addresses (
+              id TEXT PRIMARY KEY,
+              label TEXT NOT NULL,
+              recipient TEXT NOT NULL,
+              phone TEXT NOT NULL,
+              details TEXT NOT NULL,
+              isDefault INTEGER NOT NULL DEFAULT 0,
+              createdAt TEXT NOT NULL
+            )
+          ''');
+        }
         if (oldVersion < 3) {
           final columns = await db.rawQuery('PRAGMA table_info(users)');
           final names = columns.map((column) => column['name']).toSet();
@@ -185,6 +265,27 @@ class LocalDatabase {
     if (saltValue.isEmpty || expected.isEmpty) return false;
     final actual = await _derivePasswordHash(password, base64Decode(saltValue));
     return _constantTimeEquals(actual, expected);
+  }
+
+  Future<bool> getSettingBool(String key, {bool defaultValue = false}) async {
+    final db = await database;
+    final rows = await db.query(
+      'settings',
+      where: 'key = ?',
+      whereArgs: [key],
+      limit: 1,
+    );
+    if (rows.isEmpty) return defaultValue;
+    return rows.first['value'] == '1';
+  }
+
+  Future<void> setSettingBool(String key, bool value) async {
+    final db = await database;
+    await db.insert(
+      'settings',
+      {'key': key, 'value': value ? '1' : '0'},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   Future<String> _derivePasswordHash(String password, List<int> salt) async {

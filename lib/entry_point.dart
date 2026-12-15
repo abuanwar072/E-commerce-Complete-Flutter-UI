@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shop/constants.dart';
 import 'package:shop/route/screen_export.dart';
+import 'package:shop/screens/marketplace/chat_screen.dart';
 
 class EntryPoint extends StatefulWidget {
   const EntryPoint({super.key});
@@ -15,41 +16,58 @@ class _EntryPointState extends State<EntryPoint> {
   final List _pages = const [
     HomeScreen(),
     DiscoverScreen(),
-    CartScreen(),
-    MyListingsScreen(),
+    const ChatScreen(),
     ProfileScreen(),
   ];
   int _currentIndex = 0;
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        // pinned: true,
-        // floating: true,
-        // snap: true,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        leading: const SizedBox(),
-        leadingWidth: 0,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        leading: Padding(
+          padding: const EdgeInsetsDirectional.only(start: 12),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.asset(
+              'assets/logo/soqak_app_icon.png',
+              height: 32,
+              width: 32,
+              fit: BoxFit.cover,
+            ),
+          ),
+        ),
+        leadingWidth: 44,
         centerTitle: false,
         title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SvgPicture.asset(
-              'assets/logo/soqak_logo.svg',
-              height: 34,
+          children: const [
+            Text(
+              'سوقك',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 20,
+                letterSpacing: -0.3,
+              ),
             ),
           ],
         ),
         actions: [
           IconButton(
             tooltip: 'إضافة إعلان',
+            style: IconButton.styleFrom(
+              backgroundColor: colorScheme.primary.withOpacity(0.08),
+            ),
             onPressed: () {
               Navigator.pushNamed(context, addListingScreenRoute);
             },
-            icon: const Icon(Icons.add_circle_outline),
+            icon: const Icon(Icons.add_rounded),
           ),
           IconButton(
+            tooltip: 'البحث',
             onPressed: () {
               Navigator.pushNamed(context, searchScreenRoute);
             },
@@ -62,6 +80,7 @@ class _EntryPointState extends State<EntryPoint> {
             ),
           ),
           IconButton(
+            tooltip: 'الإشعارات',
             onPressed: () {
               Navigator.pushNamed(context, notificationsScreenRoute);
             },
@@ -77,9 +96,10 @@ class _EntryPointState extends State<EntryPoint> {
       ),
       // body: _pages[_currentIndex],
       body: PageTransitionSwitcher(
-        duration: defaultDuration,
+        duration: const Duration(milliseconds: 260),
         transitionBuilder: (child, animation, secondAnimation) {
-          return FadeThroughTransition(
+          return SharedAxisTransition(
+            transitionType: SharedAxisTransitionType.scaled,
             animation: animation,
             secondaryAnimation: secondAnimation,
             child: child,
@@ -88,51 +108,121 @@ class _EntryPointState extends State<EntryPoint> {
         child: _pages[_currentIndex],
       ),
       bottomNavigationBar: Container(
-        padding: const EdgeInsets.only(top: defaultPadding / 2),
-        color: Theme.of(context).brightness == Brightness.light
-            ? Colors.white
-            : const Color(0xFF101015),
-        child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          onTap: (index) {
-            if (index != _currentIndex) {
-              setState(() {
-                _currentIndex = index;
-              });
-            }
-          },
-          backgroundColor: Theme.of(context).brightness == Brightness.light
-              ? Colors.white
-              : const Color(0xFF101015),
-          type: BottomNavigationBarType.fixed,
-          // selectedLabelStyle: TextStyle(color: primaryColor),
-          selectedFontSize: 12,
-          selectedItemColor: primaryColor,
-          unselectedItemColor: Colors.grey,
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.storefront_outlined),
-              label: "الرئيسية",
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.category_outlined),
-              label: "الأقسام",
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.shopping_cart_outlined),
-              label: "السلة",
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.inventory_2_outlined),
-              label: "إعلاناتي",
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              label: "حسابي",
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Color(0x140F2942),
+              blurRadius: 18,
+              offset: Offset(0, -5),
             ),
           ],
+        ),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 68,
+            child: Row(
+              children: [
+                _NavigationItem(
+                  label: 'الرئيسية',
+                  icon: Icons.storefront_outlined,
+                  selectedIcon: Icons.storefront_rounded,
+                  selected: _currentIndex == 0,
+                  onTap: () => _selectPage(0),
+                ),
+                _NavigationItem(
+                  label: 'الأقسام',
+                  icon: Icons.category_outlined,
+                  selectedIcon: Icons.category_rounded,
+                  selected: _currentIndex == 1,
+                  onTap: () => _selectPage(1),
+                ),
+                Expanded(
+                  child: Center(
+                    child: Material(
+                      color: primaryColor,
+                      shape: const CircleBorder(),
+                      elevation: 4,
+                      child: IconButton(
+                        tooltip: 'إضافة إعلان',
+                        color: Colors.white,
+                        iconSize: 30,
+                        onPressed: () => Navigator.pushNamed(
+                          context,
+                          addListingScreenRoute,
+                        ),
+                        icon: const Icon(Icons.add_rounded),
+                      ),
+                    ),
+                  ),
+                ),
+                _NavigationItem(
+                  label: 'المحادثات',
+                  icon: Icons.chat_bubble_outline,
+                  selectedIcon: Icons.chat_bubble_rounded,
+                  selected: _currentIndex == 2,
+                  onTap: () => _selectPage(2),
+                ),
+                _NavigationItem(
+                  label: 'حسابي',
+                  icon: Icons.person_outline,
+                  selectedIcon: Icons.person_rounded,
+                  selected: _currentIndex == 3,
+                  onTap: () => _selectPage(3),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
+
+  void _selectPage(int index) {
+    if (index == _currentIndex) return;
+    setState(() => _currentIndex = index);
+  }
+}
+
+class _NavigationItem extends StatelessWidget {
+  const _NavigationItem({
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                selected ? selectedIcon : icon,
+                size: 23,
+                color: selected ? primaryColor : const Color(0xFF8A9492),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                style: TextStyle(
+                  color: selected ? primaryColor : const Color(0xFF8A9492),
+                  fontSize: 10,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.normal,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 }

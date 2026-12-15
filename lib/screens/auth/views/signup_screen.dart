@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:shop/services/local_database.dart';
+import 'package:shop/services/marketplace_state.dart';
 import 'package:shop/services/supabase_service.dart';
 import 'package:shop/screens/auth/views/components/sign_up_form.dart';
 import 'package:shop/route/route_constants.dart';
@@ -129,11 +130,46 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             if (!registered) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content:
-                                      Text('هذا البريد مسجل مسبقًا أو موقوف'),
+                                  content: Text(
+                                    'تم استلام طلب التسجيل. إذا كان تأكيد البريد مطلوبًا، راجع بريدك ثم فعّل الحساب.',
+                                  ),
+                                  duration: Duration(seconds: 5),
                                 ),
                               );
+                              try {
+                                await SupabaseService.resendSignUpConfirmation(
+                                    _email);
+                              } catch (_) {
+                                // The account creation result is still safe to show.
+                              }
+                              if (!mounted) return;
+                              Navigator.pushNamedAndRemoveUntil(
+                                context,
+                                logInScreenRoute,
+                                (route) => false,
+                              );
                               return;
+                            }
+                            if (SupabaseService.isConfigured) {
+                              await MarketplaceScope.of(context)
+                                  .refreshUserData();
+                              if (!mounted) return;
+                              if (SupabaseService.currentUser == null) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'تم إنشاء الحساب. افتح رابط التأكيد المرسل إلى بريدك، ثم سجّل الدخول.',
+                                    ),
+                                    duration: Duration(seconds: 5),
+                                  ),
+                                );
+                                Navigator.pushNamedAndRemoveUntil(
+                                  context,
+                                  logInScreenRoute,
+                                  (route) => false,
+                                );
+                                return;
+                              }
                             }
                             // There is 2 more screens while user complete their profile
                             // afre sign up, it's available on the pro version get it now

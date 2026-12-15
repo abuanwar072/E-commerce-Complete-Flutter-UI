@@ -186,13 +186,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         : 'أدخل كلمة مرور المشرف للمتابعة.',
                     textAlign: TextAlign.center,
                   ),
-                  if (!isSetup && !SupabaseService.isConfigured) ...[
-                    const SizedBox(height: 12),
-                    const Text(
-                      'حساب التجربة المحلي: ${LocalDatabase.demoAdminPassword}',
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
                   const SizedBox(height: 24),
                   TextFormField(
                     controller: _password,
@@ -270,15 +263,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             tabs: [
               Tab(text: 'الإعلانات'),
               Tab(text: 'المستخدمون'),
-              Tab(text: 'الطلبات'),
+              Tab(text: 'البلاغات'),
             ],
           ),
         ),
-        body: TabBarView(
+        body: Column(
           children: [
-            _ListingsTab(onChanged: _refresh),
-            _UsersTab(onChanged: _refresh),
-            _OrdersTab(),
+            const _AdminStats(),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _ListingsTab(onChanged: _refresh),
+                  _UsersTab(onChanged: _refresh),
+                  const _ReportsTab(),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -288,6 +288,124 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   void _refresh() {
     if (mounted) setState(() {});
   }
+}
+
+class _AdminStats extends StatefulWidget {
+  const _AdminStats();
+
+  @override
+  State<_AdminStats> createState() => _AdminStatsState();
+}
+
+class _AdminStatsState extends State<_AdminStats> {
+  late Future<({int active, int pending, int users, int reports})> _stats;
+
+  @override
+  void initState() {
+    super.initState();
+    _stats = _load();
+  }
+
+  Future<({int active, int pending, int users, int reports})> _load() async {
+    if (SupabaseService.isConfigured) {
+      final listings = await SupabaseService.loadAdminListings();
+      final users = await SupabaseService.loadProfiles();
+      final reports = await SupabaseService.loadReports();
+      return (
+        active: listings.where((row) => row['status'] == 'approved').length,
+        pending: listings.where((row) => row['status'] == 'pending').length,
+        users: users.length,
+        reports: reports.where((row) => row['status'] == 'open').length,
+      );
+    }
+    final db = await LocalDatabase.instance.database;
+    final listings = await db.query('listings', columns: ['status']);
+    final users = await db.query('users', columns: ['email']);
+    return (
+      active: listings.where((row) => row['status'] == 'approved').length,
+      pending: listings.where((row) => row['status'] == 'pending').length,
+      users: users.length,
+      reports: 0,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 104,
+        child:
+            FutureBuilder<({int active, int pending, int users, int reports})>(
+          future: _stats,
+          builder: (context, snapshot) {
+            final stats = snapshot.data;
+            final values = [
+              (
+                'نشطة',
+                stats?.active,
+                Icons.campaign_outlined,
+                const Color(0xFF16834A)
+              ),
+              (
+                'قيد المراجعة',
+                stats?.pending,
+                Icons.hourglass_top_rounded,
+                const Color(0xFFF59E0B)
+              ),
+              (
+                'المستخدمون',
+                stats?.users,
+                Icons.people_alt_outlined,
+                const Color(0xFF326AA1)
+              ),
+              (
+                'البلاغات',
+                stats?.reports,
+                Icons.flag_outlined,
+                const Color(0xFFB42332)
+              ),
+            ];
+            return ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              scrollDirection: Axis.horizontal,
+              itemCount: values.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final value = values[index];
+                final color = value.$4;
+                return Container(
+                  width: 132,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: color.withValues(alpha: 0.22)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(value.$3, color: color),
+                      const SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            value.$2?.toString() ?? '—',
+                            style: TextStyle(
+                              color: color,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          Text(value.$1, style: const TextStyle(fontSize: 10)),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      );
 }
 
 class _ListingsTab extends StatefulWidget {
@@ -316,10 +434,17 @@ class _ListingsTabState extends State<_ListingsTab> {
     return db.query('listings', orderBy: "status = 'pending' DESC");
   }
 
-  Future<void> _update(String id, {String? status, bool delete = false}) async {
+  Future<void> _update(
+    String id, {
+    String? status,
+    bool delete = false,
+    bool? isFeatured,
+  }) async {
     if (SupabaseService.isConfigured) {
       if (delete) {
         await SupabaseService.deleteListing(id);
+      } else if (isFeatured != null) {
+        await SupabaseService.setListingFeatured(id, isFeatured);
       } else {
         await SupabaseService.moderateListing(id, status!);
       }
@@ -338,7 +463,9 @@ class _ListingsTabState extends State<_ListingsTab> {
     } else {
       await db.update(
         'listings',
-        {'status': status},
+        isFeatured == null
+            ? {'status': status}
+            : {'isFeatured': isFeatured ? 1 : 0},
         where: 'id = ?',
         whereArgs: [id],
       );
@@ -371,6 +498,9 @@ class _ListingsTabState extends State<_ListingsTab> {
             final id = row['id'] as String;
             final status = row['status'] as String;
             final pending = status == 'pending';
+            final featured = SupabaseService.isConfigured
+                ? row['is_featured'] as bool? ?? false
+                : (row['isFeatured'] as int?) == 1;
             final statusLabel = switch (status) {
               'pending' => 'بانتظار المراجعة',
               'approved' => 'منشور',
@@ -392,6 +522,10 @@ class _ListingsTabState extends State<_ListingsTab> {
                         await _update(id, status: 'rejected');
                       } else if (action == 'delete') {
                         await _update(id, delete: true);
+                      } else if (action == 'feature') {
+                        await _update(id, isFeatured: true);
+                      } else if (action == 'unfeature') {
+                        await _update(id, isFeatured: false);
                       }
                     } catch (error) {
                       if (mounted) {
@@ -410,6 +544,12 @@ class _ListingsTabState extends State<_ListingsTab> {
                     if (pending)
                       const PopupMenuItem(
                           value: 'reject', child: Text('رفض الإعلان')),
+                    PopupMenuItem(
+                      value: featured ? 'unfeature' : 'feature',
+                      child: Text(featured
+                          ? 'إلغاء تمييز الإعلان'
+                          : 'تفعيل إعلان مميز VIP'),
+                    ),
                     const PopupMenuItem(
                         value: 'delete', child: Text('حذف الإعلان')),
                   ],
@@ -534,12 +674,14 @@ class _UsersTabState extends State<_UsersTab> {
   }
 }
 
-class _OrdersTab extends StatefulWidget {
+class _ReportsTab extends StatefulWidget {
+  const _ReportsTab();
+
   @override
-  State<_OrdersTab> createState() => _OrdersTabState();
+  State<_ReportsTab> createState() => _ReportsTabState();
 }
 
-class _OrdersTabState extends State<_OrdersTab> {
+class _ReportsTabState extends State<_ReportsTab> {
   late Future<List<Map<String, Object?>>> _rows;
 
   @override
@@ -548,70 +690,74 @@ class _OrdersTabState extends State<_OrdersTab> {
     _rows = _load();
   }
 
-  Future<List<Map<String, Object?>>> _load() async {
-    if (SupabaseService.isConfigured) {
-      return SupabaseService.loadOrders();
-    }
-    final db = await LocalDatabase.instance.database;
-    return db.query('orders', orderBy: 'createdAt DESC');
+  Future<List<Map<String, Object?>>> _load() {
+    return SupabaseService.loadReports();
   }
 
   Future<void> _setStatus(String id, String status) async {
-    if (SupabaseService.isConfigured) {
-      await SupabaseService.setOrderStatus(id, status);
-    } else {
-      final db = await LocalDatabase.instance.database;
-      await db.update('orders', {'status': status},
-          where: 'id = ?', whereArgs: [id]);
-    }
+    await SupabaseService.updateReportStatus(id, status);
     if (mounted) setState(() => _rows = _load());
   }
 
   @override
   Widget build(BuildContext context) {
+    if (!SupabaseService.isConfigured) {
+      return const Center(child: Text('تتطلب مراجعة البلاغات اتصال Supabase'));
+    }
     return FutureBuilder<List<Map<String, Object?>>>(
       future: _rows,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return const Center(child: Text('تعذر تحميل الطلبات'));
+          return const Center(child: Text('تعذر تحميل البلاغات'));
         }
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
         final rows = snapshot.data!;
-        if (rows.isEmpty) return const Center(child: Text('لا توجد طلبات'));
-        return ListView.builder(
+        if (rows.isEmpty) return const Center(child: Text('لا توجد بلاغات'));
+        return ListView.separated(
           padding: const EdgeInsets.all(16),
           itemCount: rows.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
           itemBuilder: (context, index) {
             final row = rows[index];
-            return ListTile(
-              leading: const Icon(Icons.receipt_long_outlined),
-              title: Text(row['title'] as String),
-              subtitle: Text(
-                  '${row['status']} · ${row['total']} ر.س · ${row[SupabaseService.isConfigured ? 'created_at' : 'createdAt']}'),
-              trailing: PopupMenuButton<String>(
-                onSelected: (status) async {
-                  try {
-                    await _setStatus(row['id'] as String, status);
-                  } catch (error) {
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('تعذر تحديث حالة الطلب. حاول مجددًا.'),
-                        ),
-                      );
+            final listing = row['listings'];
+            final title = listing is Map ? listing['title'] : null;
+            final status = row['status'] as String;
+            return Card(
+              child: ListTile(
+                title: Text(title?.toString() ?? 'إعلان محذوف'),
+                subtitle: Text(
+                  '${row['reason']} · $status'
+                  '${(row['details'] as String? ?? '').isEmpty ? '' : '\n${row['details']}'}',
+                ),
+                isThreeLine: (row['details'] as String? ?? '').isNotEmpty,
+                trailing: PopupMenuButton<String>(
+                  onSelected: (nextStatus) async {
+                    try {
+                      await _setStatus(row['id'] as String, nextStatus);
+                    } catch (error) {
+                      debugPrint('Report status update failed: $error');
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('تعذر تحديث حالة البلاغ.'),
+                          ),
+                        );
+                      }
                     }
-                  }
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(
-                      value: 'قيد المراجعة', child: Text('قيد المراجعة')),
-                  PopupMenuItem(
-                      value: 'قيد التوصيل', child: Text('قيد التوصيل')),
-                  PopupMenuItem(value: 'تم التسليم', child: Text('تم التسليم')),
-                  PopupMenuItem(value: 'ملغي', child: Text('ملغي')),
-                ],
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'reviewed',
+                      child: Text('تمت المراجعة'),
+                    ),
+                    PopupMenuItem(
+                      value: 'dismissed',
+                      child: Text('إغلاق البلاغ'),
+                    ),
+                  ],
+                ),
               ),
             );
           },

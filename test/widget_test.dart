@@ -24,6 +24,8 @@ void main() {
       child: const MyApp(),
     ));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.pumpAndSettle();
 
     expect(find.text('تخطي'), findsOneWidget);
     final theme = Theme.of(tester.element(find.text('تخطي')));

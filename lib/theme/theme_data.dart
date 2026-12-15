@@ -4,13 +4,17 @@ import '../constants.dart';
 
 const AppBarTheme appBarLightTheme = AppBarTheme(
   backgroundColor: Colors.white,
+  surfaceTintColor: Colors.transparent,
+  scrolledUnderElevation: 1,
+  centerTitle: false,
+  toolbarHeight: 64,
   elevation: 0,
   iconTheme: IconThemeData(color: blackColor),
   titleTextStyle: TextStyle(
-    fontFamily: "Plus Jakarta",
+    fontFamily: arabicFontFamily,
     fontFamilyFallback: [arabicFontFamily],
-    fontSize: 16,
-    fontWeight: FontWeight.w500,
+    fontSize: 18,
+    fontWeight: FontWeight.w700,
     color: blackColor,
   ),
 );

@@ -2,14 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:shop/constants.dart';
 import 'package:shop/route/route_constants.dart';
 import 'package:shop/services/local_database.dart';
+import 'package:shop/services/marketplace_state.dart';
 import 'package:shop/services/supabase_service.dart';
 
 import 'components/login_form.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, this.redirectRoute});
+  const LoginScreen({super.key, this.redirectRoute, this.redirectArguments});
 
   final String? redirectRoute;
+  final Object? redirectArguments;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -88,8 +90,16 @@ class _LoginScreenState extends State<LoginScreen> {
       );
       return;
     }
+    if (SupabaseService.isConfigured) {
+      await MarketplaceScope.of(context).refreshUserData();
+      if (!mounted) return;
+    }
     if (widget.redirectRoute != null) {
-      Navigator.pushReplacementNamed(context, widget.redirectRoute!);
+      Navigator.pushReplacementNamed(
+        context,
+        widget.redirectRoute!,
+        arguments: widget.redirectArguments,
+      );
     } else {
       Navigator.pushNamedAndRemoveUntil(
         context,
@@ -190,18 +200,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       emailController: _emailController,
                       passwordController: _passwordController,
                     ),
-                  if (!_usePhoneOtp && !SupabaseService.isConfigured) ...[
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        _emailController.text = LocalDatabase.demoUserEmail;
-                        _passwordController.text =
-                            LocalDatabase.demoUserPassword;
-                      },
-                      icon: const Icon(Icons.person_outline),
-                      label: const Text('تعبئة بيانات حساب التجربة'),
-                    ),
-                  ],
                   if (!_usePhoneOtp)
                     Align(
                       child: TextButton(
@@ -225,6 +223,25 @@ class _LoginScreenState extends State<LoginScreen> {
                                   : "تسجيل الدخول",
                     ),
                   ),
+                  if (!SupabaseService.isConfigured) ...[
+                    const SizedBox(height: defaultPadding / 2),
+                    OutlinedButton.icon(
+                      onPressed: _isSubmitting
+                          ? null
+                          : () {
+                              setState(() {
+                                _usePhoneOtp = false;
+                                _otpSent = false;
+                                _emailController.text =
+                                    LocalDatabase.demoUserEmail;
+                                _passwordController.text =
+                                    LocalDatabase.demoUserPassword;
+                              });
+                            },
+                      icon: const Icon(Icons.bolt_outlined),
+                      label: const Text('تعبئة حساب التجربة'),
+                    ),
+                  ],
                   Center(
                     child: TextButton(
                       onPressed: _isSubmitting

@@ -4,6 +4,10 @@
         android:label="سوقك"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Replace the official Google test app ID with the production app ID before release. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3940256099942544~3347511713"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"
