@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shop/constants.dart';
 import 'package:shop/services/supabase_service.dart';
 
 class PasswordRecoveryScreen extends StatefulWidget {
@@ -43,7 +44,8 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('تعذر إرسال رابط الاستعادة. حاول مجددًا.')),
+          content: Text('تعذر إرسال رابط الاستعادة. حاول مجددًا.'),
+        ),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -104,7 +106,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(Icons.lock_reset, size: 64),
+                  const Icon(Icons.lock_reset, size: 64, color: primaryColor),
                   const SizedBox(height: 16),
                   if (_canUpdate) ...[
                     TextFormField(
@@ -114,7 +116,8 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                           ? 'استخدم 8 أحرف على الأقل'
                           : null,
                       decoration: const InputDecoration(
-                          labelText: 'كلمة المرور الجديدة'),
+                        labelText: 'كلمة المرور الجديدة',
+                      ),
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
@@ -133,6 +136,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                     TextFormField(
                       controller: _email,
                       keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.email],
                       validator: (value) =>
                           value == null || !value.contains('@')
                               ? 'أدخل بريدًا إلكترونيًا صحيحًا'
@@ -145,7 +149,8 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                     ElevatedButton(
                       onPressed: _busy ? null : _send,
                       child: Text(
-                          _busy ? 'جارٍ الإرسال...' : 'إرسال رابط الاستعادة'),
+                        _busy ? 'جارٍ الإرسال...' : 'إرسال رابط الاستعادة',
+                      ),
                     ),
                     if (_sent) ...[
                       const SizedBox(height: 16),
