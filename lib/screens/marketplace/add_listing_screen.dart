@@ -82,6 +82,58 @@ class _AddListingScreenState extends State<AddListingScreen> {
     super.dispose();
   }
 
+  Widget _buildExistingImage(String source) {
+    const errorWidget = SizedBox(
+      width: 110,
+      height: 110,
+      child: Icon(Icons.broken_image_outlined),
+    );
+
+    if (source.startsWith('http')) {
+      return Image.network(
+        source,
+        width: 110,
+        height: 110,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => errorWidget,
+      );
+    }
+    if (source.startsWith('data:image') && source.contains(',')) {
+      return Image.memory(
+        base64Decode(source.substring(source.indexOf(',') + 1)),
+        width: 110,
+        height: 110,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => errorWidget,
+      );
+    }
+    if (source.startsWith('assets/')) {
+      return Image.asset(
+        source,
+        width: 110,
+        height: 110,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => errorWidget,
+      );
+    }
+    if (kIsWeb) {
+      return Image.network(
+        source,
+        width: 110,
+        height: 110,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => errorWidget,
+      );
+    }
+    return Image.file(
+      File(source),
+      width: 110,
+      height: 110,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => errorWidget,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -178,54 +230,6 @@ class _AddListingScreenState extends State<AddListingScreen> {
                       } finally {
                         if (mounted) {
                           setState(() => _isPickingImage = false);
-                        }
-
-                        Widget _buildExistingImage(String source) {
-                          const errorWidget = SizedBox(
-                            width: 110,
-                            height: 110,
-                            child: Icon(Icons.broken_image_outlined),
-                          );
-                          final image = source.startsWith('http')
-                              ? Image.network(
-                                  source,
-                                  width: 110,
-                                  height: 110,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => errorWidget,
-                                )
-                              : source.startsWith('data:image') && source.contains(',')
-                                  ? Image.memory(
-                                      base64Decode(source.substring(source.indexOf(',') + 1)),
-                                      width: 110,
-                                      height: 110,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) => errorWidget,
-                                    )
-                                  : source.startsWith('assets/')
-                                      ? Image.asset(
-                                          source,
-                                          width: 110,
-                                          height: 110,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) => errorWidget,
-                                        )
-                                      : kIsWeb
-                                          ? Image.network(
-                                              source,
-                                              width: 110,
-                                              height: 110,
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (_, __, ___) => errorWidget,
-                                            )
-                                          : Image.file(
-                                              File(source),
-                                              width: 110,
-                                              height: 110,
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (_, __, ___) => errorWidget,
-                                            );
-                          return image;
                         }
                       }
                     },
