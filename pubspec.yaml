@@ -1,15 +1,17 @@
 name: shop
-description: FlutterShop is a premium E-commerce UI kit that you can use to build various e-commerce apps using Flutter that works on both Android & iOS. This kit contains 100+ nicely crafted minimal screens that cover everything you need for your shop app.
+description: سوقك - تطبيق السوق المفتوح العربي للإعلانات والشراء والتواصل.
 
 publish_to: "none"
 
-version: 1.0.0+1
+version: 1.0.8+4
 
 environment:
-  sdk: ">=3.2.0 <4.0.0"
+  sdk: ">=3.4.0 <4.0.0"
 
 dependencies:
   flutter:
+    sdk: flutter
+  flutter_localizations:
     sdk: flutter
 
   cupertino_icons: ^1.0.2
@@ -20,12 +22,21 @@ dependencies:
   flutter_widget_from_html_core: ^0.15.1
   animations: ^2.0.11
   url_launcher: ^6.3.0
+  sqflite: ^2.4.1
+  path: ^1.9.0
+  path_provider: ^2.1.5
+  image_picker: ^1.1.2
+  crypto: ^3.0.6
+  supabase_flutter: ^2.14.2
+  google_mobile_ads: ^5.3.1
+  share_plus: ^10.1.4
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
   flutter_lints: ^4.0.0
+  sqflite_common_ffi: ^2.3.6
 
 flutter:
   uses-material-design: true
@@ -39,6 +50,12 @@ flutter:
     - assets/screens/
 
   fonts:
+    - family: Noto Sans Arabic
+      fonts:
+        - asset: assets/fonts/noto_sans_arabic/NotoSansArabic-Variable.ttf
+          weight: 100
+        - asset: assets/fonts/noto_sans_arabic/NotoSansArabic-Variable.ttf
+          weight: 900
     - family: Plus Jakarta
       fonts:
         - asset: assets/fonts/plus_jakarta/PlusJakartaDisplay-Regular.otf

@@ -1,216 +1,161 @@
-# Flutter E-Commerce App Template
+# سوقك
 
-<p align="center">
-  <img src="readme%20image/Build%20you%20shop%20app%20in%20days.png" alt="Build you shop app in days" style="width: 500px; height: auto;">
-</p>
+سوقك تطبيق إعلانات مبوبة عربي مبني بـ Flutter وSupabase، بواجهة RTL. يتيح البحث والفلترة حسب القسم والمحافظة والسعر والحالة، نشر إعلانات بصور متعددة، المراسلة الفورية، المفضلة السحابية، والتواصل المباشر مع البائع.
 
-<p align="center">
-  The FlutterShop template makes it easier to develop an e-commerce app using Flutter. It includes all the necessary pages to build a shopping app for both Android and iOS using flutter.
-</p>
+## تثبيت APK من GitHub
 
-<!-- Buttons -->
-<p align="center">
-  <a href="https://cutt.ly/fefxdqE9" style="text-decoration: none;" target="_blank">
-    <img src="readme image/buy_now_btn.png" alt="Full template" style="margin-right: 32px; width: 170px; height: 50px;">
-  </a>
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="https://cutt.ly/1efxdynN" style="text-decoration: none;" target="_blank">
-    <img src="readme image/preview_btn.png" alt="Preview" style="width: 136px; height: 50px;">
-  </a>
-</p>
+1. افتح صفحة **Releases** في مستودع GitHub.
+2. نزّل ملف `soqak.apk`.
+3. على هاتف Android فعّل **السماح بالتثبيت من هذا المصدر** عند طلب النظام.
+4. افتح الملف وتابع التثبيت.
 
-<!-- Device image -->
-</br >
-</br >
-<p align="center">
-  <img src="readme image/Device_frame.png" alt="Ecommerce app Home, product details page" style="width: 1100px; height: auto;">
-</p>
-</br >
-</br >
+لإنتاج نسخة جديدة يتم إنشاء وسم Git وإرفاقه إلى GitHub:
 
-This shop app template comes with 100+ screens. Some of these pages are Splash, Login, Signup, Home, Product, Search, Cart, Profile, Payment, Wallet, Order Tracking, and Order History. Additionally, all pages support both light and dark themes.You just need to connect the UI to your preferred backend, such as Firebase, WordPress, or your custom API. You can do anything you want with it.
+```bash
+git tag v1.0.7
+git push origin v1.0.7
+```
 
-<!-- Gif preview -->
-</br >
-</br >
-<p align="center">
-  <img src="readme image/FlutterShop_Intro.gif" alt="Build you shop app in days" style="width: 643px; height: auto;">
-</p>
-</br >
-</br >
+يبدأ GitHub Actions تلقائياً بناء APK ورفعـه كـ Artifact وإضافته إلى Release باسم الوسم.
 
-### Well organized project very easy to customize
+يُرفع APK السحابي إلى صفحة Releases عند إنشاء وسم. يمكن أيضاً فتح **Actions → Build Android APK → Run workflow** لبناء APK كـ Artifact فقط، دون إنشاء Release. يشترط workflow وجود سرّي Supabase كي لا ينشر APK غير مربوط بالسحابة.
 
-![FlutterShop E-commerce Template Project Structure](https://public-files.gumroad.com/v1kbfvdugf3urvw03qrqgmc5pl1c)
+### إعداد أسرار GitHub
 
-<!-- Full preview -->
-</br >
-</br >
-<p align="center">
-  <img src="https://public-files.gumroad.com/m3v3lyyipbzczcws5gcuhpbkmczk" alt="Build you shop app in days" style="width: 100%; height: auto;">
-</p>
+في المستودع افتح:
 
-### Loading is no longer boring [New update V1.1] [Doc](https://abu-anwar.gitbook.io/fluttershop-doc/custom-loading)
+**Settings → Secrets and variables → Actions → New repository secret**
 
-The progress indicator that comes with Flutter, by default is okay in most places, but not in every place. Especially when you build an ecommerce app. This is why we have created a custom loading effect that boosts your user engagement even during the loading process. This kind of loading is common in popular apps like YouTube and LinkedIn. It's a small detail, but it makes a big difference.
-![FlutterShop Custom loading](https://public-files.gumroad.com/qqnmt9nu5677thkq1961tlwj405u)
+أسرار Supabase المطلوبة لبناء APK سحابي عبر GitHub Actions:
 
-## Screens on the FlutterShop E-commerce Template
+| الاسم | القيمة |
+|---|---|
+| `SUPABASE_URL` | عنوان مشروعك، مثل `https://xxxx.supabase.co` |
+| `SUPABASE_ANON_KEY` | مفتاح publishable/anon فقط |
 
-As mentioned, this kit contains 100+ nicely crafted minimal screens that cover everything you need!👇
+أسرار توقيع Android اختيارية لكنها موصى بها لأن فقدان الملف أو تغيره يمنع تحديث النسخة المثبتة:
 
-### Onboarding
+| الاسم | القيمة |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | ملف JKS مشفر Base64 |
+| `ANDROID_STORE_PASSWORD` | كلمة مرور متجر المفاتيح |
+| `ANDROID_KEY_PASSWORD` | كلمة مرور المفتاح |
+| `ANDROID_KEY_ALIAS` | اسم مفتاح التوقيع |
 
-- Onboarding Choose item
-- Onboarding Add to cart
-- Onboarding Pay online
-- Onboarding Track order
-- Onboarding Find store
-- Notification permission
-- Select language
+إذا لم تضف أسرار التوقيع، يولّد GitHub Actions مفتاحاً مؤقتاً لكل بناء. النسخة تعمل للتثبيت، لكن قد لا تقبل Android تحديثها باستخدام ملف توقيع مختلف.
 
-### Authentication
+لتوليد مفتاح دائم على جهازك من سطح أوامر Linux/macOS:
 
-- Log in
-- Forgot password
-  - Choose verification method
-  - Verification code
-- Set new password
-- Done reset password
-- Sign up
-  - Setup profile
-  - Verification code
-- Successfully sign up
-- Terms and conditions
-- Enable fingerprint
-- Enable face ID
+```bash
+keytool -genkeypair -v \
+  -keystore soqak-release.jks \
+  -storepass 'كلمة_مرور_آمنة' \
+  -keypass 'كلمة_مرور_آمنة' \
+  -alias soqak \
+  -keyalg RSA -keysize 2048 -validity 10000 \
+  -dname "CN=Soqak,O=Soqak,C=SA"
+base64 -w 0 soqak-release.jks
+```
 
-### Product
+انسخ ناتج الأمر الأخير بالكامل إلى Secret باسم `ANDROID_KEYSTORE_BASE64`. احتفظ بالملف الأصلي `soqak-release.jks` خارج Git ولا تشاركه.
 
-- Product page
-  - Notify when available (Out of stock)
-  - Buy Now
-  - Product details
-  - Product reviews
-  - Add review
-  - Shipping methods
-  - Product return policy
-  - Product size guide
-  - Store Pickup Availability
-  - Added to cart message
-  - Product gallery (Will be added soon)
+## تشغيل محلي
 
-### Main Page
+يتطلب Flutter. لتشغيل النسخة المحلية دون خادم:
 
-- Home page
-- On sales page
-- Kids product page
-- Brand page
-- Discover Page (Categories)
-  - Style 1
-  - Style 2 (Will be added soon)
-  - Style 3 (Will be added soon)
-- Bookmark products page
+```bash
+flutter pub get
+flutter run
+```
 
-### Search
+تُحفظ بيانات النسخة المحلية في SQLite على الجهاز. إنشاء حساب المشرف المحلي للتجربة فقط، وليس وسيلة صلاحيات آمنة لتطبيق منشور.
 
-- Recent search (Search history)
-- Search suggestions
-- Search filters
-  - Size filter
-  - Color filter
-  - Brand filter
-  - Price filter
-  - Sort by
-- Search results
-  - Product not found
+عند التشغيل المحلي، تُنشأ الحسابات التجريبية تلقائياً عند أول تشغيل:
 
-### Cart
+| العنصر | القيمة |
+|---|---|
+| المستخدم التجريبي | `buyer@soqak.app` |
+| كلمة مرور المستخدم التجريبي | `SoqakBuyer!2026` |
+| كلمة مرور لوحة المشرف المحلية | `SoqakDemo!2026` |
 
-- Products on Cart
-- Empty cart
-- Choose address
-- Review & payment
-- Checkout / Payment method
-  - Select card
-  - Pay with cash
-  - Use credit
-- Thanks for order
-- Add new card
-- Scan card (Will be added soon)
+في شاشة الدخول المحلية، اضغط **تعبئة بيانات حساب التجربة** لتعبئة حساب المستخدم ثم اضغط **تسجيل الدخول**. لفتح الإدارة اختر **حسابي ← لوحة المشرف** وأدخل كلمة مرور لوحة المشرف. حساب الإدارة المحلي منفصل عن حساب المستخدم التجريبي. لا تستخدم بيانات التجربة مع بيانات حقيقية أو نسخة منشورة.
 
-### Profile
+## ربط Supabase
 
-- Account
-  - Normal version
-  - Pro version
-  - Profile
-    - Edit profile
-  - Notifications
-    - Empty notification
-    - Enable notification
-    - Notification options
-  - Select Language
-  - Addresses
-    - Empty address
-    - Add new address
-  - Add number
-    - Verification code
-  - Selected location
-  - Payment
-    - Cards
-    - Empty payment
-  - Wallet
-    - Empty Wallet
-    - Wallet history
-  - Help & Chat (Support)
-    - Chat
-  - Preferences
+1. أنشئ مشروع Supabase.
+2. نفّذ [supabase/schema.sql](./supabase/schema.sql) في SQL Editor للمشروع.
+3. أضف عنوان المشروع ومفتاح **publishable/anon** إلى إعدادات التشغيل محلياً:
 
-### Order
+```bash
+flutter run \
+  --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_KEY
+```
 
-- Account Orders
-  - Processing orders
-    - Cancel order
-  - Canceled orders
-  - Delivered orders
-  - Return orders (Will be added soon)
-  - More screens added in that sector soon
+لا تضع `service_role` key أو كلمات المرور في التطبيق أو Git؛ مفتاح العميل وحده لا يمنح صلاحية المشرف، إذ تُفرض الصلاحيات بسياسات RLS ودور الحساب في قاعدة البيانات.
 
-### Return & Request (Will be added soon)
+بعد إنشاء حسابك من التطبيق، امنحه دور الإدارة من SQL Editor، مع استبدال البريد بعنوان حسابك:
 
-- Return order list
-- Empty return order
-- Return order
-- Return detail
+```sql
+update public.profiles set role = 'admin' where email = 'owner@example.com';
+```
 
-### Error & Permission
+لمنح صلاحية الإشراف بدلاً من الإدارة استخدم `supervisor`. يمكن للمشرفين والإداريين مراجعة الإعلانات والبلاغات، إدارة الإعلانات المميزة، وتغيير حالة المستخدمين.
 
-- Notification permission
-- No notification
-- Select language
-- No internet
-- Server error
-- Location permissions
-- No search result
-- Empty order list
-- No Address found
-- Empty payment
-- Empty wallet
+مسار لوحة الإدارة داخل التطبيق هو **حسابي ← لوحة المشرف** (`admin_dashboard`). في وضع Supabase لا يكفي فتح المسار: يجب تسجيل الدخول بحساب فعّال ومنحه دور `admin` أو `supervisor` في `public.profiles`. تفرض قاعدة البيانات الصلاحيات أيضاً عبر RLS ودوال SQL، وليس عبر إخفاء رابط في الواجهة.
 
-and MORE!!!! 🤩
+### تسجيل الدخول برقم الهاتف (OTP)
 
-If you want to learn how to build ecommerce template on Flutter [watch the playlist on YouTube](https://youtube.com/playlist?list=PLxUBb2A_UUy8OlaNZpS2mfL8xpHcnd_Af), In the first video, we start by making a neat onboarding screen for our shopping app. This works on both Android and iOS because it's made with Flutter. In the next video, we tackle the 'Sign In' and 'Forgot Password' screens, adding some unique error messages. The third video covers the 'Sign Up' and OTP processes. The fourth one is fun – we create the main homepage. In the fifth, we dive into the product page, and in the sixth, we craft an order page with cool features like 'swipe to delete.' Finally, in the seventh video, we design the user profile page.
+يتوفر خيار **الدخول برقم الهاتف ورمز التحقق** في شاشة الدخول عند ربط Supabase. أدخل الرقم بصيغة E.164، مثل `+9665XXXXXXXX`. لتفعيله:
 
-Visit FlutterLibrary.com to Download the [Flutter e-commerce app template](https://www.flutterlibrary.com/templates/e-commerce-app) & other templates, and components.
+1. في Supabase افتح **Authentication → Providers → Phone** وفعّل تسجيل الهاتف.
+2. أضف مزود SMS مدعوماً من Supabase (مثل Twilio) وأدخل بياناته في إعدادات موفر SMS داخل لوحة Supabase، ثم اضبط قالب الرسالة وحدود الإرسال والمناطق المسموح بها.
+3. اختبر بإعداد أرقام اختبار OTP من إعدادات Authentication في Supabase قبل إرسال رسائل حقيقية.
+4. لا يحتاج Flutter إلى مفتاح SMS. يرسل التطبيق الطلب عبر Supabase؛ لا تضع مفاتيح Twilio أو أي `service_role` في التطبيق أو المستودع. لا يتوفر OTP عند تشغيل النسخة المحلية دون Supabase.
 
+المصادقة الحالية تستخدم Supabase للبريد/كلمة المرور أو الهاتف/OTP؛ لا حاجة إلى Firebase. قاعدة بيانات الإنتاج هي قاعدة Supabase التي تُجهز بواسطة `supabase/schema.sql`. عند التشغيل دون Supabase يستخدم التطبيق SQLite محلية على الجهاز.
 
+### مفاتيح الربط ومكان الإعداد
 
-</br >
-</br >
-<!-- Buttons -->
-<p align="center">
-  <a href="https://app.gumroad.com/checkout?product=uxznc&option=B3wWhE6QH46cfm31C7jEmQ%3D%3D&quantity=1&referrer=https://github.com" style="text-decoration: none;" target="_blank">
-    <img src="readme image/buy_now_btn.png" alt="Full template" style="margin-right: 32px; width: 170px; height: 50px;">
-  </a>
-</p>
+| القيمة | مكان وضعها |
+|---|---|
+| `SUPABASE_URL` و`SUPABASE_ANON_KEY` | محلياً مرّر `--dart-define` إلى `flutter run` كما أعلاه. يقرأهما `lib/services/supabase_service.dart` عبر `String.fromEnvironment`؛ لا تلصقهما مباشرة في ملف Dart. |
+| `SUPABASE_URL` و`SUPABASE_ANON_KEY` لبناء APK | GitHub → **Settings → Secrets and variables → Actions**. يمررهما workflow في `.github/workflows/android.yml` إلى `flutter build`; لا تحفظهما في `.env` داخل Git. |
+| بيانات SMS مثل Twilio Account SID/Auth Token | لوحة إعدادات موفر SMS في Supabase Authentication فقط؛ ليست أسرار Flutter ولا GitHub Actions. |
+| `ANDROID_KEYSTORE_BASE64` وكلمات مرور التوقيع | GitHub Actions Secrets كما في قسم إعداد أسرار GitHub أعلاه. |
+
+مفتاح Supabase publishable/anon مخصص للعميل ويمكن تضمينه وقت البناء، لكن أمان البيانات يعتمد على سياسات RLS. لا تستخدم أبداً مفتاح `service_role` في تطبيق الهاتف أو في `--dart-define`.
+
+مع Supabase، تتزامن المحادثات والمفضلة والإعلانات عبر السحابة. المحادثات تستخدم Supabase Realtime، ويستطيع المستخدمون الإبلاغ عن الإعلانات لمراجعتها في لوحة المشرف. شريط التنقل يضم الرئيسية والأقسام وزر إضافة إعلان والمحادثات وحسابي؛ إدارة إعلانات المستخدم متاحة من صفحة الحساب.
+
+تستخدم إعلانات البانر معرفات Google AdMob التجريبية الرسمية. قبل النشر استبدل معرف التطبيق في `android/app/src/main/AndroidManifest.xml` ومعرفات الوحدات في `lib/services/ad_service.dart` بمعرفات الإنتاج الخاصة بك، وأكمل إعدادات الخصوصية والإفصاح المطلوبة من Google Play.
+
+## التحقق والبناء محلياً
+
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --release
+```
+
+يبني GitHub Actions باستخدام Flutter 3.38.5 وJava 17. تأكد من ضبط أسرار Supabase وتوقيع Android قبل إنشاء إصدار متجر Play.
+
+## نموذج الربح والخدمات المدفوعة
+
+لا يحتفظ سوقك برصيد مشتري ولا ينفذ نقل مال بين المشتري والبائع. الإيراد يأتي من خدمات البيع فقط:
+
+- تمييز الإعلان لمدة 7 أو 30 يوماً.
+- باقات البائع الاحترافية.
+- شارة بائع موثوق.
+- طرق دفع عالمية ومحلية ومشفرة يتم توجيهها لمزودي دفع خارجيين عبر بوابة متجر آمنة.
+
+يشمل نظام قاعدة البيانات جداول `service_catalog` و`payment_orders` و`listing_boosts`. الدفع لا يصبح ناجحاً إلا بعد تأكيد مزود خارجي. لا تضع أي مفتاح سري في التطبيق؛ يجب أن تتحقق بوابة الخادم أو Edge Function المصرح بها مع المزود وتستدعي `activate_paid_service` بصلاحية مشرف للخادم فقط.
+
+واجهة المزودات تتضمن بطاقات Stripe/PayPal وApple Pay وGoogle Pay والعملات المشفرة وSTC Pay ومدفوعات محلية من ون كاش وجيب وفلوسك وكاش كريمي. ربط كل مزود يحتاج حساباً تجارياً ومفاتيح وموافقات تشغيل خاصة بالدولة.
+
+## الشعار
+
+ملفات الهوية في [assets/logo/](./assets/logo) وأيقونات التطبيق لمنصتي Android وiOS.
+
+تستخدم الواجهة Noto Sans Arabic المضمّن كخط احتياطي لضمان ظهور العربية بوضوح على Android وiOS، مع الاحتفاظ بخط Plus Jakarta للنصوص اللاتينية. ملف الخط ورخصة OFL موجودان في `assets/fonts/noto_sans_arabic/`.

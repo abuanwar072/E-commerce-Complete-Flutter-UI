@@ -9,6 +9,13 @@
 .history
 .svn/
 
+# Android release signing secrets
+android/key.properties
+android/*.jks
+android/*.keystore
+android/release/
+*.jks.base64
+
 # IntelliJ related
 *.iml
 *.ipr
@@ -31,7 +38,6 @@
 /build/
 
 # Web related
-lib/generated_plugin_registrant.dart
 
 # Symbolication related
 app.*.symbols

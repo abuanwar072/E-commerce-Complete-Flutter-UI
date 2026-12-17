@@ -3,9 +3,20 @@ import 'package:flutter/material.dart';
 import '../constants.dart';
 
 const InputDecorationTheme lightInputDecorationTheme = InputDecorationTheme(
-  fillColor: lightGreyColor,
+  fillColor: Color(0xFFF4F6F6),
   filled: true,
-  hintStyle: TextStyle(color: greyColor),
+  hintStyle: TextStyle(
+    color: blackColor60,
+    fontFamily: arabicFontFamily,
+    fontSize: 14,
+    fontWeight: FontWeight.w500,
+  ),
+  labelStyle: TextStyle(
+    color: blackColor60,
+    fontFamily: arabicFontFamily,
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+  ),
   border: outlineInputBorder,
   enabledBorder: outlineInputBorder,
   focusedBorder: focusedOutlineInputBorder,

@@ -1,0 +1,115 @@
+name: Build Android APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.38.5"
+
+      - name: Prepare Android signing
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          mkdir -p android/release
+
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/release/soqak-release.jks
+            : "${ANDROID_STORE_PASSWORD:?ANDROID_STORE_PASSWORD secret is required with ANDROID_KEYSTORE_BASE64}"
+            : "${ANDROID_KEY_PASSWORD:?ANDROID_KEY_PASSWORD secret is required with ANDROID_KEYSTORE_BASE64}"
+            : "${ANDROID_KEY_ALIAS:?ANDROID_KEY_ALIAS secret is required with ANDROID_KEYSTORE_BASE64}"
+          else
+            keytool -genkeypair -v \
+              -keystore android/release/soqak-release.jks \
+              -storepass soqak-build-key \
+              -keypass soqak-build-key \
+              -alias soqak \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Soqak,O=Soqak,C=SA"
+            ANDROID_STORE_PASSWORD=soqak-build-key
+            ANDROID_KEY_PASSWORD=soqak-build-key
+            ANDROID_KEY_ALIAS=soqak
+          fi
+
+          cat > android/key.properties <<EOF
+          storePassword=$ANDROID_STORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=../release/soqak-release.jks
+          EOF
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Build release APK
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Add both SUPABASE_URL and SUPABASE_ANON_KEY GitHub Actions secrets before building the cloud APK."
+            exit 1
+          fi
+
+          flutter build apk --release --android-skip-build-dependency-validation \
+            --dart-define="SUPABASE_URL=$SUPABASE_URL" \
+            --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY"
+
+      - name: Copy APK to release name
+        shell: bash
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk soqak.apk
+          sha256sum soqak.apk > soqak.apk.sha256
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: soqak-apk
+          path: |
+            soqak.apk
+            soqak.apk.sha256
+          if-no-files-found: error
+
+      - name: Create or update GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" soqak.apk soqak.apk.sha256 --clobber
+          else
+            gh release create "$tag" soqak.apk soqak.apk.sha256 \
+              --title "سوقك $tag" \
+              --generate-notes
+          fi

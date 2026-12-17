@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:shop/components/list_tile/divider_list_tile.dart';
-import 'package:shop/components/network_image_with_loader.dart';
 import 'package:shop/constants.dart';
 import 'package:shop/route/screen_export.dart';
+import 'package:shop/services/marketplace_state.dart';
+import 'package:shop/services/supabase_service.dart';
+import 'package:shop/services/local_database.dart';
 
 import 'components/profile_card.dart';
 import 'components/profile_menu_item_list_tile.dart';
@@ -13,13 +15,17 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = SupabaseService.currentUser;
+    final displayEmail = user?.email;
+    final displayName = user?.userMetadata?['name'] as String?;
     return Scaffold(
       body: ListView(
         children: [
           ProfileCard(
-            name: "Sepide",
-            email: "theflutterway@gmail.com",
-            imageSrc: "https://i.imgur.com/IXnwbLk.png",
+            name: displayName ??
+                (displayEmail == null ? "زائر" : displayEmail.split('@').first),
+            email: displayEmail ?? "سجّل الدخول لمزامنة حسابك",
+            imageSrc: "",
             // proLableText: "Sliver",
             // isPro: true, if the user is pro
             press: () {
@@ -27,62 +33,53 @@ class ProfileScreen extends StatelessWidget {
             },
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(
-                horizontal: defaultPadding, vertical: defaultPadding * 1.5),
-            child: GestureDetector(
-              onTap: () {},
-              child: const AspectRatio(
-                aspectRatio: 1.8,
-                child:
-                    NetworkImageWithLoader("https://i.imgur.com/dz0BBom.png"),
-              ),
-            ),
-          ),
-
-          Padding(
             padding: const EdgeInsets.symmetric(horizontal: defaultPadding),
             child: Text(
-              "Account",
+              "الحساب",
               style: Theme.of(context).textTheme.titleSmall,
             ),
           ),
           const SizedBox(height: defaultPadding / 2),
           ProfileMenuListTile(
-            text: "Orders",
-            svgSrc: "assets/icons/Order.svg",
+            text: "إعلاناتي",
+            svgSrc: "assets/icons/Product.svg",
             press: () {
-              Navigator.pushNamed(context, ordersScreenRoute);
+              Navigator.pushNamed(context, myListingsScreenRoute);
             },
           ),
           ProfileMenuListTile(
-            text: "Returns",
-            svgSrc: "assets/icons/Return.svg",
-            press: () {},
+            text: "المحادثات",
+            svgSrc: "assets/icons/Chat.svg",
+            press: () {
+              Navigator.pushNamed(context, chatScreenRoute);
+            },
           ),
+          if (SupabaseService.isConfigured)
+            FutureBuilder<bool>(
+              future: SupabaseService.hasStaffAccess,
+              builder: (context, snapshot) {
+                if (snapshot.data != true) return const SizedBox.shrink();
+                return ProfileMenuListTile(
+                  text: "لوحة المشرف",
+                  svgSrc: "assets/icons/Preferences.svg",
+                  press: () {
+                    Navigator.pushNamed(context, adminDashboardScreenRoute);
+                  },
+                );
+              },
+            ),
           ProfileMenuListTile(
-            text: "Wishlist",
+            text: "المفضلة",
             svgSrc: "assets/icons/Wishlist.svg",
-            press: () {},
-          ),
-          ProfileMenuListTile(
-            text: "Addresses",
-            svgSrc: "assets/icons/Address.svg",
             press: () {
-              Navigator.pushNamed(context, addressesScreenRoute);
+              Navigator.pushNamed(context, bookmarkScreenRoute);
             },
           ),
           ProfileMenuListTile(
-            text: "Payment",
-            svgSrc: "assets/icons/card.svg",
+            text: "خدمات سوقك المدفوعة",
+            svgSrc: "assets/icons/Preferences.svg",
             press: () {
-              Navigator.pushNamed(context, emptyPaymentScreenRoute);
-            },
-          ),
-          ProfileMenuListTile(
-            text: "Wallet",
-            svgSrc: "assets/icons/Wallet.svg",
-            press: () {
-              Navigator.pushNamed(context, walletScreenRoute);
+              Navigator.pushNamed(context, paidServicesScreenRoute);
             },
           ),
           const SizedBox(height: defaultPadding),
@@ -90,20 +87,30 @@ class ProfileScreen extends StatelessWidget {
             padding: const EdgeInsets.symmetric(
                 horizontal: defaultPadding, vertical: defaultPadding / 2),
             child: Text(
-              "Personalization",
+              "التخصيص",
               style: Theme.of(context).textTheme.titleSmall,
             ),
           ),
-          DividerListTileWithTrilingText(
-            svgSrc: "assets/icons/Notification.svg",
-            title: "Notification",
-            trilingText: "Off",
-            press: () {
-              Navigator.pushNamed(context, enableNotificationScreenRoute);
+          FutureBuilder<bool>(
+            future: LocalDatabase.instance
+                .getSettingBool('notifications.messages', defaultValue: true),
+            builder: (context, snapshot) {
+              final enabled = snapshot.data ?? true;
+              return DividerListTileWithTrilingText(
+                svgSrc: "assets/icons/Notification.svg",
+                title: "الإشعارات",
+                trilingText: enabled ? "مفعّلة" : "متوقف",
+                press: () async {
+                  await Navigator.pushNamed(
+                    context,
+                    enableNotificationScreenRoute,
+                  );
+                },
+              );
             },
           ),
           ProfileMenuListTile(
-            text: "Preferences",
+            text: "التفضيلات",
             svgSrc: "assets/icons/Preferences.svg",
             press: () {
               Navigator.pushNamed(context, preferencesScreenRoute);
@@ -114,49 +121,79 @@ class ProfileScreen extends StatelessWidget {
             padding: const EdgeInsets.symmetric(
                 horizontal: defaultPadding, vertical: defaultPadding / 2),
             child: Text(
-              "Settings",
+              "الإعدادات",
               style: Theme.of(context).textTheme.titleSmall,
             ),
           ),
           ProfileMenuListTile(
-            text: "Language",
+            text: "اللغة",
             svgSrc: "assets/icons/Language.svg",
             press: () {
               Navigator.pushNamed(context, selectLanguageScreenRoute);
             },
-          ),
-          ProfileMenuListTile(
-            text: "Location",
-            svgSrc: "assets/icons/Location.svg",
-            press: () {},
           ),
           const SizedBox(height: defaultPadding),
           Padding(
             padding: const EdgeInsets.symmetric(
                 horizontal: defaultPadding, vertical: defaultPadding / 2),
             child: Text(
-              "Help & Support",
+              "المساعدة والدعم",
               style: Theme.of(context).textTheme.titleSmall,
             ),
           ),
           ProfileMenuListTile(
-            text: "Get Help",
+            text: "احصل على المساعدة",
             svgSrc: "assets/icons/Help.svg",
             press: () {
               Navigator.pushNamed(context, getHelpScreenRoute);
             },
           ),
           ProfileMenuListTile(
-            text: "FAQ",
+            text: "الأسئلة الشائعة",
             svgSrc: "assets/icons/FAQ.svg",
-            press: () {},
+            press: () {
+              Navigator.pushNamed(context, getHelpScreenRoute);
+            },
             isShowDivider: false,
           ),
           const SizedBox(height: defaultPadding),
 
           // Log Out
           ListTile(
-            onTap: () {},
+            onTap: () async {
+              final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (_) => AlertDialog(
+                      title: const Text('تسجيل الخروج؟'),
+                      content: const Text(
+                        'سيتم إنهاء الجلسة الحالية على هذا الجهاز.',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context, false),
+                          child: const Text('إلغاء'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(context, true),
+                          child: const Text('تسجيل الخروج'),
+                        ),
+                      ],
+                    ),
+                  ) ??
+                  false;
+              if (!confirmed || !context.mounted) return;
+              if (SupabaseService.isConfigured) {
+                await SupabaseService.signOut();
+                if (!context.mounted) return;
+                await MarketplaceScope.of(context).clearSignedInUserData();
+                if (!context.mounted) return;
+              }
+              Navigator.pushNamedAndRemoveUntil(
+                context,
+                logInScreenRoute,
+                (route) => false,
+              );
+            },
             minLeadingWidth: 24,
             leading: SvgPicture.asset(
               "assets/icons/Logout.svg",
@@ -168,7 +205,7 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
             title: const Text(
-              "Log Out",
+              "تسجيل الخروج",
               style: TextStyle(color: errorColor, fontSize: 14, height: 1),
             ),
           )

@@ -12,23 +12,39 @@ const productDemoImg6 = "https://i.imgur.com/JfyZlnO.png";
 // End For demo
 
 const grandisExtendedFont = "Grandis Extended";
+const arabicFontFamily = "Noto Sans Arabic";
 
 // On color 80, 60.... those means opacity
 
-const Color primaryColor = Color(0xFF7B61FF);
+const Color primaryColor = Color(0xFF0F2942);
+const Color accentColor = Color(0xFFF59E0B);
+const Color appBackgroundColor = Color(0xFFF8FAFC);
+const List<String> listingCategories = [
+  'السيارات',
+  'العقارات',
+  'الإلكترونيات',
+  'هواتف',
+  'أجهزة كمبيوتر',
+  'الأثاث والديكور',
+  'الموضة والجمال',
+  'الحيوانات',
+  'الوظائف',
+  'الخدمات',
+  'ساعات',
+];
 
 const MaterialColor primaryMaterialColor =
-    MaterialColor(0xFF9581FF, <int, Color>{
-  50: Color(0xFFEFECFF),
-  100: Color(0xFFD7D0FF),
-  200: Color(0xFFBDB0FF),
-  300: Color(0xFFA390FF),
-  400: Color(0xFF8F79FF),
-  500: Color(0xFF7B61FF),
-  600: Color(0xFF7359FF),
-  700: Color(0xFF684FFF),
-  800: Color(0xFF5E45FF),
-  900: Color(0xFF6C56DD),
+    MaterialColor(0xFF0F2942, <int, Color>{
+  50: Color(0xFFEAF0F5),
+  100: Color(0xFFD1DEE9),
+  200: Color(0xFFA9C0D4),
+  300: Color(0xFF7F9FB9),
+  400: Color(0xFF557E9E),
+  500: Color(0xFF0F2942),
+  600: Color(0xFF0D243A),
+  700: Color(0xFF0B1F32),
+  800: Color(0xFF091A2A),
+  900: Color(0xFF06131F),
 });
 
 const Color blackColor = Color(0xFF16161E);

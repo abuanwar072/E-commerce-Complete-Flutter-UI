@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shop/constants.dart';
 import 'package:shop/models/category_model.dart';
 import 'package:shop/screens/search/views/components/search_form.dart';
+import 'package:shop/route/route_constants.dart';
 
 import 'components/expansion_category.dart';
 
@@ -15,15 +16,22 @@ class DiscoverScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.all(defaultPadding),
-              child: SearchForm(),
+            Padding(
+              padding: const EdgeInsets.all(defaultPadding),
+              child: SearchForm(
+                onFieldSubmitted: (_) {
+                  Navigator.pushNamed(context, searchScreenRoute);
+                },
+                onTabFilter: () {
+                  Navigator.pushNamed(context, searchScreenRoute);
+                },
+              ),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(
                   horizontal: defaultPadding, vertical: defaultPadding / 2),
               child: Text(
-                "Categories",
+                "التصنيفات",
                 style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
